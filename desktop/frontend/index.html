@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Dolce Delizia</title>
+    <script>
+        // Aplica el tema antes de pintar (evita destello). Ver src/lib/theme.ts
+        (function () {
+            try {
+                var t = localStorage.getItem("dd-theme") || "system";
+                var dark = t === "dark" || (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+                if (dark) document.documentElement.classList.add("dark");
+            } catch (e) {}
+        })();
+    </script>
+</head>
+<body>
+<div id="root"></div>
+<script src="./src/main.tsx" type="module"></script>
+</body>
+</html>
+

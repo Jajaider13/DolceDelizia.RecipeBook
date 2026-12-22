@@ -1,0 +1,197 @@
+/* Dolce Delizia — tokens de diseño pulidos (Light & Dark).
+ * Protagonista: Lavanda / Morado armonizado con las hortensias botánicas.
+ * Sub-tonos pastel: Crema/Amarillo, Menta/Salvia, Azul cielo y Frambuesa. */
+:root {
+  /* Superficies */
+  --bg-app: #f7f3fc;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-subtle: #f2eafb;
+  --bg-card-tint: #ede2fa;
+  --bg-sidebar-from: #875bc0;
+  --bg-sidebar-to: #693f9e;
+  --text-on-sidebar: #ffffff;
+  --sidebar-active-bg: #ffffff;
+  --sidebar-active-text: #452668;
+
+  /* Primario (Lavanda protagonista) */
+  --color-primary-50: #f7f1fd;
+  --color-primary-100: #ece0fa;
+  --color-primary-200: #dac5f5;
+  --color-primary-300: #be9ae8;
+  --color-primary-500: #9362cc;
+  --color-primary-600: #7c4bb8;
+  --color-primary-700: #65389c;
+  --color-primary-900: #3d1f61;
+
+  /* Sub-tono 1: Crema / Amarillo mantequilla */
+  --accent-50: #fffcf0;
+  --accent-100: #fef0c3;
+  --accent-200: #fcdf88;
+  --accent-300: #f6c754;
+  --accent-500: #e09f1f;
+  --accent-700: #784d00;
+
+  /* Sub-tono 2: Verde menta / salvia pastel */
+  --mint-50: #eefaf4;
+  --mint-100: #d4f4e3;
+  --mint-200: #aae8c8;
+  --mint-300: #72d6a6;
+  --mint-500: #28a36d;
+  --mint-700: #156341;
+
+  /* Sub-tono 3: Azul cielo / arándano pastel */
+  --sky-50: #eef6ff;
+  --sky-100: #d7eaff;
+  --sky-200: #b2d6ff;
+  --sky-300: #7ebafa;
+  --sky-500: #387ef2;
+  --sky-700: #1b4d9c;
+
+  /* Sub-tono 4: Frambuesa / fresa dulce */
+  --berry-50: #fff0f5;
+  --berry-100: #fddfe9;
+  --berry-200: #fabfd4;
+  --berry-300: #f38fb3;
+  --berry-500: #de4378;
+  --berry-700: #961a47;
+
+  /* Texto */
+  --text-main: #2e1e3f;
+  --text-muted: #65507a;
+  --text-light: #9985ad;
+  --text-inverse: #ffffff;
+
+  /* Estados con personalidad y contraste */
+  --state-success: #147849;
+  --state-success-bg: #daf7e8;
+  --state-success-border: #7fd9ae;
+
+  --state-warning: #945600;
+  --state-warning-bg: #ffefc0;
+  --state-warning-border: #f2c357;
+
+  --state-danger: #c21a4c;
+  --state-danger-bg: #ffe3ec;
+  --state-danger-border: #f490af;
+
+  --state-info: #1b55b5;
+  --state-info-bg: #dfeeff;
+  --state-info-border: #90c2fa;
+
+  --heart: #de4378;
+
+  /* Bordes */
+  --border-brand-light: #e2d3f4;
+  --border-brand-medium: #be9ae8;
+
+  /* Sombras con tinte lavanda */
+  --sh-soft: 0 12px 28px -6px rgb(101 56 156 / 0.18), 0 4px 10px -2px rgb(101 56 156 / 0.08);
+  --sh-card: 0 2px 12px -2px rgb(61 31 97 / 0.07), 0 1px 3px rgb(61 31 97 / 0.04);
+  --sh-brand: 0 6px 16px -4px rgb(139 98 196 / 0.28);
+
+  /* Radios */
+  --r-control: 0.55rem;
+  --r-badge: 0.45rem;
+  --r-card: 1rem;
+  --r-panel: 1.25rem;
+  --r-pill: 9999px;
+
+  /* Movimiento */
+  --ease-snappy-v: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-spring-v: cubic-bezier(0.16, 1, 0.3, 1);
+
+  color-scheme: light;
+}
+
+.dark {
+  /* Superficies oscuras ciruela profundo (fondos tranquilos) */
+  --bg-app: #110c1a;
+  --bg-surface: #1c142b;
+  --bg-surface-elevated: #281b42;
+  --bg-surface-subtle: #2b1f42;
+  --bg-card-tint: #3a2366;
+  --bg-sidebar-from: #23153a;
+  --bg-sidebar-to: #150c24;
+  --text-on-sidebar: #f6f0ff;
+  --sidebar-active-bg: #6b38b8;
+  --sidebar-active-text: #ffffff;
+
+  /* Primario (Lavanda / violeta brillante) */
+  --color-primary-50: #2e1b52;
+  --color-primary-100: #46287d;
+  --color-primary-200: #6b3eb8;
+  --color-primary-300: #b873ff;
+  --color-primary-500: #d194ff;
+  --color-primary-600: #bd66ff;
+  --color-primary-700: #ebd1ff;
+  --color-primary-900: #ffffff;
+
+  /* Sub-tono 1: Dorado cálido brillante */
+  --accent-50: #2b210d;
+  --accent-100: #4d370e;
+  --accent-200: #8f6414;
+  --accent-300: #f5b82e;
+  --accent-500: #ffd43b;
+  --accent-700: #fff3a1;
+
+  /* Sub-tono 2: Menta vibrante */
+  --mint-50: #0d2e22;
+  --mint-100: #134d37;
+  --mint-200: #1d7a56;
+  --mint-300: #2ee69c;
+  --mint-500: #45f5b0;
+  --mint-700: #bdfce2;
+
+  /* Sub-tono 3: Azul cielo eléctrico pastel */
+  --sky-50: #0e2442;
+  --sky-100: #143d70;
+  --sky-200: #1f60b0;
+  --sky-300: #4da3ff;
+  --sky-500: #75beff;
+  --sky-700: #cfe8ff;
+
+  /* Sub-tono 4: Frambuesa vibrante */
+  --berry-50: #381126;
+  --berry-100: #5e1a3e;
+  --berry-200: #9c2865;
+  --berry-300: #ff4d94;
+  --berry-500: #ff75ad;
+  --berry-700: #ffd4e6;
+
+  /* Texto */
+  --text-main: #f9f5ff;
+  --text-muted: #cdbce6;
+  --text-light: #947eb3;
+  --text-inverse: #110c1a;
+
+  /* Estados brillantes y nítidos */
+  --state-success: #4dff9e;
+  --state-success-bg: #10452b;
+  --state-success-border: #27c474;
+
+  --state-warning: #ffe047;
+  --state-warning-bg: #4d350c;
+  --state-warning-border: #e0a31b;
+
+  --state-danger: #ff6690;
+  --state-danger-bg: #59142c;
+  --state-danger-border: #f03872;
+
+  --state-info: #70bdff;
+  --state-info-bg: #123a6e;
+  --state-info-border: #3b8ef5;
+
+  --heart: #ff6690;
+
+  /* Bordes */
+  --border-brand-light: #523685;
+  --border-brand-medium: #a96eff;
+
+  /* Sombras */
+  --sh-soft: 0 14px 32px -6px rgb(0 0 0 / 0.62), inset 0 1px 0 rgb(255 255 255 / 0.08);
+  --sh-card: 0 4px 16px -2px rgb(0 0 0 / 0.44), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  --sh-brand: 0 8px 26px -4px rgb(189 102 255 / 0.6);
+
+  color-scheme: dark;
+}

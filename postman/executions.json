@@ -1,0 +1,557 @@
+{
+  "info": {
+    "_postman_id": "c3d4e5f6-a7b8-4c9d-0e1f-2a3b4c5d6e7f",
+    "name": "DolceDelizia - Scale & Executions API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "ingId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "subRecipeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "recipeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "executionId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Setup - Create Ingredient (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('ingId', json.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Chocolate Scale {{$timestamp}}\",\n  \"unidad_base\": \"g\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/ingredients",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "ingredients"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "2. Setup - Create Sub-Recipe (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('subRecipeId', json.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Ganache Scale {{$timestamp}}\",\n  \"clasificacion\": \"rellenos\",\n  \"rendimiento_base\": 500,\n  \"unidad_rendimiento\": \"g\",\n  \"ingredientes\": [\n    {\n      \"ingrediente_id\": {{ingId}},\n      \"cantidad\": 300,\n      \"unidad\": \"g\"\n    }\n  ],\n  \"pasos\": [\n    {\n      \"orden\": 1,\n      \"instruccion\": \"Derretir chocolate.\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/recipes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "recipes"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "3. Setup - Create Main Recipe (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+              "const json = pm.response.json();",
+              "pm.collectionVariables.set('recipeId', json.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nombre\": \"Torta Scale {{$timestamp}}\",\n  \"clasificacion\": \"pasteleria\",\n  \"rendimiento_base\": 12,\n  \"unidad_rendimiento\": \"porciones\",\n  \"ingredientes\": [\n    {\n      \"ingrediente_id\": {{ingId}},\n      \"cantidad\": 200,\n      \"unidad\": \"g\"\n    }\n  ],\n  \"sub_recetas\": [\n    {\n      \"sub_receta_id\": {{subRecipeId}},\n      \"cantidad\": 250,\n      \"notas\": \"Cobertura\"\n    }\n  ],\n  \"pasos\": [\n    {\n      \"orden\": 1,\n      \"instruccion\": \"Hornear bizcocho.\"\n    },\n    {\n      \"orden\": 2,\n      \"instruccion\": \"Cubrir con ganache.\"\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/recipes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "recipes"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "4. Scale Recipe by Target Yield (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Factor is 2 and consolidated ingredient is 700g', function () {",
+              "    pm.expect(json.factor).to.eql(2);",
+              "    pm.expect(json.rendimiento_esperado).to.eql(24);",
+              "    pm.expect(json.ingredientes_consolidados).to.be.an('array').with.lengthOf(1);",
+              "    pm.expect(json.ingredientes_consolidados[0].cantidad_total).to.eql(700);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_yield\": 24\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/recipes/{{recipeId}}/scale",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "recipes",
+            "{{recipeId}}",
+            "scale"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "5. Scale Recipe by Factor (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Factor is 0.5 and consolidated ingredient is 175g', function () {",
+              "    pm.expect(json.factor).to.eql(0.5);",
+              "    pm.expect(json.rendimiento_esperado).to.eql(6);",
+              "    pm.expect(json.ingredientes_consolidados[0].cantidad_total).to.eql(175);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"factor\": 0.5\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/recipes/{{recipeId}}/scale",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "recipes",
+            "{{recipeId}}",
+            "scale"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "6. Scale Invalid - Both Target and Factor (400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 400 Bad Request', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_yield\": 24,\n  \"factor\": 2\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/recipes/{{recipeId}}/scale",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "recipes",
+            "{{recipeId}}",
+            "scale"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "7. Start Execution (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 201 Created', function () { pm.response.to.have.status(201); });",
+              "const json = pm.response.json();",
+              "pm.test('Execution started with snapshot', function () {",
+              "    pm.expect(json.id).to.be.a('number');",
+              "    pm.expect(json.estado).to.eql('in_progress');",
+              "    pm.expect(json.rendimiento_esperado).to.eql(24);",
+              "    pm.expect(json.snapshot.ingredientes_consolidados[0].cantidad_total).to.eql(700);",
+              "});",
+              "pm.collectionVariables.set('executionId', json.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"target_yield\": 24,\n  \"notas\": \"Tanda de prueba para pedido del fin de semana\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/recipes/{{recipeId}}/executions",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "recipes",
+            "{{recipeId}}",
+            "executions"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "8. Get Execution By ID (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Matches executionId', function () {",
+              "    pm.expect(json.id).to.eql(Number(pm.collectionVariables.get('executionId')));",
+              "    pm.expect(json.snapshot).to.be.an('object');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/executions/{{executionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "executions",
+            "{{executionId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "9. List Executions Filtered (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Returns non-empty filtered list', function () {",
+              "    pm.expect(json.data).to.be.an('array');",
+              "    pm.expect(json.data.length).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/executions?receta_id={{recipeId}}&estado=in_progress",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "executions"
+          ],
+          "query": [
+            {
+              "key": "receta_id",
+              "value": "{{recipeId}}"
+            },
+            {
+              "key": "estado",
+              "value": "in_progress"
+            }
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "10. Finish Execution - Completed with Variance (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 200 OK', function () { pm.response.to.have.status(200); });",
+              "const json = pm.response.json();",
+              "pm.test('Calculates variance (-8.33%) and sets completed_at', function () {",
+              "    pm.expect(json.estado).to.eql('completed');",
+              "    pm.expect(json.rendimiento_real).to.eql(22);",
+              "    pm.expect(json.varianza_pct).to.eql(-8.33);",
+              "    pm.expect(json.completed_at).to.be.a('string');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"estado\": \"completed\",\n  \"rendimiento_real\": 22,\n  \"notas\": \"Se redujo un poco la masa al hornear 5 min extra\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/executions/{{executionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "executions",
+            "{{executionId}}"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "11. Finish Already Completed Execution (409)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status is 409 Conflict', function () { pm.response.to.have.status(409); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"estado\": \"cancelled\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/executions/{{executionId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "executions",
+            "{{executionId}}"
+          ]
+        }
+      },
+      "response": []
+    }
+  ]
+}

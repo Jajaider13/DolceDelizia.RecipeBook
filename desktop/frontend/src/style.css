@@ -1,0 +1,170 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+@import "./styles/theme.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--bg-app);
+    background-image:
+      radial-gradient(60% 50% at 8% 0%, rgb(193 158 232 / 0.22) 0%, transparent 65%),
+      radial-gradient(45% 45% at 96% 8%, rgb(252 225 146 / 0.24) 0%, transparent 60%),
+      radial-gradient(40% 45% at 92% 95%, rgb(174 234 204 / 0.22) 0%, transparent 60%),
+      radial-gradient(40% 45% at 6% 92%, rgb(181 216 255 / 0.20) 0%, transparent 60%);
+    background-attachment: fixed;
+    color: var(--text-main);
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: 1.4;
+    margin: 0;
+    overscroll-behavior: none;
+  }
+
+  .dark body {
+    background-image:
+      radial-gradient(55% 45% at 10% 0%, rgb(178 93 255 / 0.30) 0%, transparent 65%),
+      radial-gradient(45% 45% at 95% 10%, rgb(252 211 77 / 0.18) 0%, transparent 60%),
+      radial-gradient(40% 45% at 92% 95%, rgb(62 232 168 / 0.18) 0%, transparent 60%),
+      radial-gradient(40% 45% at 6% 92%, rgb(108 180 255 / 0.20) 0%, transparent 60%);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    color: var(--text-main);
+  }
+
+  ::placeholder {
+    color: var(--text-light);
+  }
+
+  ::selection {
+    background: var(--color-primary-200);
+    color: var(--color-primary-900);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-primary-300) transparent;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+}
+
+@layer utilities {
+  .bg-sidebar-gradient {
+    background: linear-gradient(175deg, var(--bg-sidebar-from) 0%, var(--bg-sidebar-to) 100%);
+  }
+
+  .bg-brand-gradient {
+    background: linear-gradient(135deg, #a67fd8 0%, #8b62c4 100%);
+  }
+
+  .dark .bg-brand-gradient {
+    background: linear-gradient(135deg, #c06cff 0%, #8b3dff 100%);
+    box-shadow: 0 6px 24px -4px rgb(192 108 255 / 0.55);
+  }
+
+  .bg-hero-mesh {
+    background:
+      radial-gradient(60% 90% at 12% 20%, rgb(220 200 245 / 0.65) 0%, transparent 70%),
+      radial-gradient(55% 80% at 88% 15%, rgb(254 241 199 / 0.78) 0%, transparent 65%),
+      radial-gradient(45% 75% at 58% 100%, rgb(213 245 227 / 0.55) 0%, transparent 70%),
+      radial-gradient(40% 70% at 96% 90%, rgb(216 235 255 / 0.55) 0%, transparent 65%),
+      var(--bg-surface);
+  }
+
+  .dark .bg-hero-mesh {
+    background:
+      radial-gradient(60% 90% at 12% 20%, rgb(178 93 255 / 0.48) 0%, transparent 70%),
+      radial-gradient(55% 80% at 88% 15%, rgb(252 211 77 / 0.26) 0%, transparent 65%),
+      radial-gradient(45% 75% at 58% 100%, rgb(62 232 168 / 0.24) 0%, transparent 70%),
+      radial-gradient(40% 70% at 96% 90%, rgb(108 180 255 / 0.26) 0%, transparent 65%),
+      var(--bg-surface);
+  }
+
+  .hover-lift {
+    transition:
+      transform 280ms var(--ease-spring-v),
+      box-shadow 280ms var(--ease-spring-v),
+      border-color 200ms var(--ease-snappy-v);
+  }
+  .hover-lift:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--sh-soft);
+  }
+
+  .skeleton {
+    background: linear-gradient(
+      90deg,
+      var(--color-primary-50),
+      var(--color-primary-100),
+      var(--color-primary-50)
+    );
+    background-size: 200% 100%;
+    animation: skeleton-slide 1.4s linear infinite;
+  }
+
+  .animate-pulse-badge {
+    animation: pulse-badge 600ms var(--ease-snappy-v) 1;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@keyframes skeleton-slide {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes pulse-badge {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 5px var(--color-primary-100);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .hover-lift:hover {
+    transform: none;
+  }
+}
