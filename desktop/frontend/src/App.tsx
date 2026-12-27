@@ -12,6 +12,11 @@ import { NotesPage } from "./features/notes/NotesPage";
 import { UpcomingPage } from "./features/upcoming/UpcomingPage";
 import { PhotosPage } from "./features/photos/PhotosPage";
 import { TrendsPage } from "./features/trends/TrendsPage";
+import { CostsPage } from "./features/costing/CostsPage";
+import { OrdersPage } from "./features/orders/OrdersPage";
+import { ShoppingPage } from "./features/shopping/ShoppingPage";
+import { FinancePage } from "./features/finance/FinancePage";
+import { ClientsPage } from "./features/clients/ClientsPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { DesignShowcasePage } from "./features/design/DesignShowcasePage";
 
@@ -33,6 +38,11 @@ export default function App() {
           <Route path="/upcoming" element={<UpcomingPage />} />
           <Route path="/photos" element={<PhotosPage />} />
           <Route path="/trends" element={<TrendsPage />} />
+          <Route path="/costs" element={<CostsPage />} />
+          <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/clients" element={<ClientsPage />} />
+          <Route path="/shopping" element={<ShoppingPage />} />
+          <Route path="/finance" element={<FinancePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/design" element={<DesignShowcasePage />} />
         </Route>

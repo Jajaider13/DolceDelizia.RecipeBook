@@ -1,7 +1,8 @@
 import { apiRequest } from "../../api/client";
-import {
+import type {
   CreateIngredientInput,
   Ingredient,
+  PriceHistoryEntry,
   UpdateIngredientInput,
 } from "./types";
 
@@ -15,6 +16,16 @@ export const ingredientsApi = {
 
   getById: (id: number): Promise<Ingredient> =>
     apiRequest<Ingredient>(`/ingredients/${id}`),
+
+  getPriceHistory: async (
+    id: number,
+    limit = 50,
+  ): Promise<PriceHistoryEntry[]> => {
+    const res = await apiRequest<{ data: PriceHistoryEntry[] }>(
+      `/ingredients/${id}/price-history?limit=${limit}`,
+    );
+    return res.data ?? [];
+  },
 
   create: (input: CreateIngredientInput): Promise<Ingredient> =>
     apiRequest<Ingredient>("/ingredients", {

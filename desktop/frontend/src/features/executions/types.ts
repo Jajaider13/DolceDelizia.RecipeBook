@@ -19,6 +19,19 @@ export interface StockDeduction {
   detalle?: string;
 }
 
+export interface CostSnapshot {
+  moneda: string;
+  costo_bruto: number;
+  costo_operativo_total: number;
+  costo_esperado_por_unidad: number;
+  costo_real_por_unidad?: number;
+  precio_sugerido: number;
+  precio_fijado?: number;
+  ganancia_esperada_cop: number;
+  costo_incompleto: boolean;
+  usa_estimados: boolean;
+}
+
 export interface Execution {
   id: number;
   receta_id: number;
@@ -30,6 +43,7 @@ export interface Execution {
   varianza_pct?: number;
   notas?: string;
   snapshot: ScaledRecipe;
+  costo_snapshot?: CostSnapshot;
   stock_deductions?: StockDeduction[];
   started_at: string;
   completed_at?: string;

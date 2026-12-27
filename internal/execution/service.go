@@ -13,20 +13,30 @@ type Store interface {
 	Create(ctx context.Context, ex Execution) (*Execution, error)
 	GetByID(ctx context.Context, id int64) (*Execution, error)
 	List(ctx context.Context, params ListParams) ([]Execution, error)
-	Finish(ctx context.Context, id int64, estado Status, realYield, variance *float64, notas *string) (*Execution, error)
+	Finish(ctx context.Context, id int64, estado Status, realYield, variance *float64, notas *string, costSnap *CostSnapshot) (*Execution, error)
 }
 
 type RecipeScaler interface {
 	Scale(ctx context.Context, id int64, input recipe.ScaleInput) (*recipe.ScaledRecipe, error)
 }
 
+type RecipeCostCalculator interface {
+	CalculateSnapshot(ctx context.Context, recipeID int64, factor float64) (*CostSnapshot, error)
+}
+
 type Service struct {
 	repo   Store
 	scaler RecipeScaler
+	cost   RecipeCostCalculator
 }
 
 func NewService(repo Store, scaler RecipeScaler) *Service {
 	return &Service{repo: repo, scaler: scaler}
+}
+
+func (s *Service) WithCostCalculator(calc RecipeCostCalculator) *Service {
+	s.cost = calc
+	return s
 }
 
 func (s *Service) Start(ctx context.Context, input StartInput) (*Execution, error) {
@@ -38,6 +48,13 @@ func (s *Service) Start(ctx context.Context, input StartInput) (*Execution, erro
 		return nil, err
 	}
 
+	var costSnap *CostSnapshot
+	if s.cost != nil {
+		if snap, snapErr := s.cost.CalculateSnapshot(ctx, scaled.RecetaID, scaled.Factor); snapErr == nil {
+			costSnap = snap
+		}
+	}
+
 	ex := Execution{
 		RecetaID:            scaled.RecetaID,
 		Estado:              StatusInProgress,
@@ -46,6 +63,7 @@ func (s *Service) Start(ctx context.Context, input StartInput) (*Execution, erro
 		UnidadRendimiento:   scaled.UnidadRendimiento,
 		Notas:               strings.TrimSpace(input.Notas),
 		Snapshot:            *scaled,
+		CostoSnapshot:       costSnap,
 	}
 
 	return s.repo.Create(ctx, ex)
@@ -85,6 +103,7 @@ func (s *Service) Finish(ctx context.Context, id int64, input FinishInput) (*Exe
 	}
 
 	var variance *float64
+	updatedCost := current.CostoSnapshot
 	if input.Estado == StatusCompleted {
 		if input.RendimientoReal == nil || *input.RendimientoReal <= 0 {
 			return nil, fmt.Errorf("%w: rendimiento_real debe ser mayor a 0 al completar", ErrInvalidInput)
@@ -92,6 +111,13 @@ func (s *Service) Finish(ctx context.Context, id int64, input FinishInput) (*Exe
 		pct := ((*input.RendimientoReal - current.RendimientoEsperado) / current.RendimientoEsperado) * 100
 		rounded := math.Round(pct*100) / 100
 		variance = &rounded
+
+		if updatedCost != nil {
+			copySnap := *updatedCost
+			realUnit := math.Round(copySnap.CostoOperativoTotal / *input.RendimientoReal)
+			copySnap.CostoRealPorUnidad = &realUnit
+			updatedCost = &copySnap
+		}
 	}
 
 	if input.Notas != nil {
@@ -99,5 +125,5 @@ func (s *Service) Finish(ctx context.Context, id int64, input FinishInput) (*Exe
 		input.Notas = &clean
 	}
 
-	return s.repo.Finish(ctx, id, input.Estado, input.RendimientoReal, variance, input.Notas)
+	return s.repo.Finish(ctx, id, input.Estado, input.RendimientoReal, variance, input.Notas, updatedCost)
 }

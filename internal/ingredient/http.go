@@ -22,31 +22,64 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 	g.POST("", h.Create)
 	g.GET("", h.List)
 	g.GET("/:id", h.GetByID)
+	g.GET("/:id/price-history", h.PriceHistory)
 	g.PATCH("/:id", h.Update)
 	g.DELETE("/:id", h.Delete)
 }
 
 type createRequest struct {
-	Nombre     string `json:"nombre" binding:"required"`
-	UnidadBase string `json:"unidad_base"`
+	Nombre                string  `json:"nombre" binding:"required"`
+	UnidadBase            string  `json:"unidad_base"`
+	Tipo                  string  `json:"tipo"`
+	PrecioCompra          float64 `json:"precio_compra"`
+	CantidadCompra        float64 `json:"cantidad_compra"`
+	UnidadCompra          string  `json:"unidad_compra"`
+	MermaPct              float64 `json:"merma_pct"`
+	CostoUnitarioEstimado float64 `json:"costo_unitario_estimado"`
+	Proveedor             string  `json:"proveedor"`
+	PrecioNotas           string  `json:"precio_notas"`
 }
 
 func (r createRequest) toInput() CreateInput {
 	return CreateInput{
-		Nombre:     r.Nombre,
-		UnidadBase: r.UnidadBase,
+		Nombre:                r.Nombre,
+		UnidadBase:            r.UnidadBase,
+		Tipo:                  r.Tipo,
+		PrecioCompra:          r.PrecioCompra,
+		CantidadCompra:        r.CantidadCompra,
+		UnidadCompra:          r.UnidadCompra,
+		MermaPct:              r.MermaPct,
+		CostoUnitarioEstimado: r.CostoUnitarioEstimado,
+		Proveedor:             r.Proveedor,
+		PrecioNotas:           r.PrecioNotas,
 	}
 }
 
 type updateRequest struct {
-	Nombre     *string `json:"nombre"`
-	UnidadBase *string `json:"unidad_base"`
+	Nombre                *string  `json:"nombre"`
+	UnidadBase            *string  `json:"unidad_base"`
+	Tipo                  *string  `json:"tipo"`
+	PrecioCompra          *float64 `json:"precio_compra"`
+	CantidadCompra        *float64 `json:"cantidad_compra"`
+	UnidadCompra          *string  `json:"unidad_compra"`
+	MermaPct              *float64 `json:"merma_pct"`
+	CostoUnitarioEstimado *float64 `json:"costo_unitario_estimado"`
+	Proveedor             *string  `json:"proveedor"`
+	PrecioNotas           *string  `json:"precio_notas"`
 }
 
 func (r updateRequest) toInput() UpdateInput {
 	return UpdateInput{
-		Nombre:     r.Nombre,
-		UnidadBase: r.UnidadBase,
+		Nombre:                r.Nombre,
+		UnidadBase:            r.UnidadBase,
+		Tipo:                  r.Tipo,
+		PrecioCompra:          r.PrecioCompra,
+		CantidadCompra:        r.CantidadCompra,
+		UnidadCompra:          r.UnidadCompra,
+		MermaPct:              r.MermaPct,
+		CostoUnitarioEstimado: r.CostoUnitarioEstimado,
+		Proveedor:             r.Proveedor,
+		PrecioNotas:           r.PrecioNotas,
 	}
 }
 
@@ -68,7 +101,7 @@ func (h *Handler) Create(c *gin.Context) {
 }
 
 func (h *Handler) List(c *gin.Context) {
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "200"))
 	offset, _ := strconv.Atoi(c.DefaultQuery("offset", "0"))
 
 	items, err := h.service.List(c.Request.Context(), PaginateParams{
@@ -96,6 +129,22 @@ func (h *Handler) GetByID(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, ing)
+}
+
+func (h *Handler) PriceHistory(c *gin.Context) {
+	id, ok := parseID(c)
+	if !ok {
+		return
+	}
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "50"))
+
+	entries, err := h.service.ListPriceHistory(c.Request.Context(), id, limit)
+	if err != nil {
+		handleError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, gin.H{"data": entries})
 }
 
 func (h *Handler) Update(c *gin.Context) {

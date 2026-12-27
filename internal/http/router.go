@@ -9,14 +9,21 @@ import (
 	"strings"
 	"time"
 
+	"DolceDelizia.RecipeBook/internal/backup"
+	"DolceDelizia.RecipeBook/internal/client"
+	"DolceDelizia.RecipeBook/internal/costing"
 	"DolceDelizia.RecipeBook/internal/execution"
+	"DolceDelizia.RecipeBook/internal/finance"
 	"DolceDelizia.RecipeBook/internal/ingredient"
 	"DolceDelizia.RecipeBook/internal/note"
+	"DolceDelizia.RecipeBook/internal/order"
 	"DolceDelizia.RecipeBook/internal/pantry"
 	"DolceDelizia.RecipeBook/internal/photo"
 	"DolceDelizia.RecipeBook/internal/recipe"
+	"DolceDelizia.RecipeBook/internal/shopping"
 	"DolceDelizia.RecipeBook/internal/trends"
 	"DolceDelizia.RecipeBook/internal/upcoming"
+	"DolceDelizia.RecipeBook/internal/updater"
 	"github.com/gin-gonic/gin"
 )
 
@@ -29,6 +36,13 @@ type Handlers struct {
 	Upcoming   *upcoming.Handler
 	Photo      *photo.Handler
 	Trends     *trends.Handler
+	Costing    *costing.Handler
+	Backup     *backup.Handler
+	Order      *order.Handler
+	Shopping   *shopping.Handler
+	Finance    *finance.Handler
+	Client     *client.Handler
+	Updater    *updater.Handler
 }
 
 func NewRouter(db *sql.DB, mediaDir string, h Handlers) *gin.Engine {
@@ -82,6 +96,27 @@ func NewRouter(db *sql.DB, mediaDir string, h Handlers) *gin.Engine {
 	h.Photo.RegisterRoutes(v1)
 	if h.Trends != nil {
 		h.Trends.RegisterRoutes(v1)
+	}
+	if h.Costing != nil {
+		h.Costing.RegisterRoutes(v1)
+	}
+	if h.Backup != nil {
+		h.Backup.RegisterRoutes(v1)
+	}
+	if h.Order != nil {
+		h.Order.RegisterRoutes(v1)
+	}
+	if h.Shopping != nil {
+		h.Shopping.RegisterRoutes(v1)
+	}
+	if h.Finance != nil {
+		h.Finance.RegisterRoutes(v1)
+	}
+	if h.Client != nil {
+		h.Client.RegisterRoutes(v1)
+	}
+	if h.Updater != nil {
+		h.Updater.RegisterRoutes(v1)
 	}
 
 	return r

@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   BookOpen,
+  Cake,
   Calendar,
   CalendarDays,
   Camera,
+  Check,
   CheckCircle2,
+  ClipboardList,
+  Copy,
   Flame,
   NotebookPen,
   Package,
@@ -26,10 +30,22 @@ import type { UpcomingCreation } from "../upcoming/types";
 import { upcomingStatusMeta } from "../upcoming/UpcomingPage";
 import { photosApi } from "../photos/api";
 import type { Photo } from "../photos/types";
+import { ordersApi } from "../orders/api";
+import type { Order } from "../orders/types";
+import { orderStatusMeta } from "../orders/orderUtils";
+import { clientsApi } from "../clients/api";
+import type { UpcomingReminder } from "../clients/types";
+import {
+  buildReminderWhatsAppText,
+  formatDaysUntilLabel,
+  formatSpecialDate,
+} from "../clients/clientUtils";
+import { formatCOP } from "../../lib/currency";
 import {
   Alert,
   Badge,
   BotanicalDecor,
+  Button,
   ButtonLink,
   Card,
   CardHeader,
@@ -49,6 +65,9 @@ export function DashboardPage() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [upcoming, setUpcoming] = useState<UpcomingCreation[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [reminders, setReminders] = useState<UpcomingReminder[]>([]);
+  const [copiedRemId, setCopiedRemId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -57,16 +76,27 @@ export function DashboardPage() {
       setLoading(true);
       setError(null);
       try {
-        const [recs, inProg, latest, pantryList, noteList, upList, photoList] =
-          await Promise.all([
-            recipesApi.list(),
-            executionsApi.list({ estado: "in_progress", limit: 10 }),
-            executionsApi.list({ estado: "completed", limit: 5 }),
-            pantryApi.list(),
-            notesApi.list(),
-            upcomingApi.list(),
-            photosApi.list(),
-          ]);
+        const [
+          recs,
+          inProg,
+          latest,
+          pantryList,
+          noteList,
+          upList,
+          photoList,
+          ordList,
+          remList,
+        ] = await Promise.all([
+          recipesApi.list(),
+          executionsApi.list({ estado: "in_progress", limit: 10 }),
+          executionsApi.list({ estado: "completed", limit: 5 }),
+          pantryApi.list(),
+          notesApi.list(),
+          upcomingApi.list(),
+          photosApi.list(),
+          ordersApi.list(),
+          clientsApi.getReminders(30),
+        ]);
         setRecipes(recs);
         setActive(inProg);
         setRecent(latest);
@@ -74,6 +104,8 @@ export function DashboardPage() {
         setNotes(noteList);
         setUpcoming(upList);
         setPhotos(photoList);
+        setOrders(ordList);
+        setReminders(remList);
       } catch (err) {
         setError(
           err instanceof Error
@@ -141,6 +173,24 @@ export function DashboardPage() {
 
   const topNotes = useMemo(() => notes.slice(0, 3), [notes]);
 
+  const upcomingOrders = useMemo(
+    () =>
+      orders
+        .filter((o) => o.estado !== "entregado" && o.estado !== "cancelado")
+        .slice(0, 5),
+    [orders],
+  );
+
+  const handleCopyReminder = async (rem: UpcomingReminder) => {
+    try {
+      await navigator.clipboard.writeText(buildReminderWhatsAppText(rem));
+      setCopiedRemId(rem.fecha_id);
+      window.setTimeout(() => setCopiedRemId(null), 2200);
+    } catch {
+      setError("No se pudo copiar al portapapeles.");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <HeroBanner />
@@ -180,6 +230,115 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-8 space-y-6">
+          {upcomingOrders.length > 0 && (
+            <Card>
+              <CardHeader
+                title="Próximas Entregas"
+                icon={<ClipboardList />}
+                iconTone="berry"
+                actionTo="/orders"
+                actionLabel="Ver pedidos"
+              />
+              <div className="divide-y divide-brand-light/70">
+                {upcomingOrders.map((o) => {
+                  const meta = orderStatusMeta[o.estado];
+                  const handleCopyReminder = async (rem: UpcomingReminder) => {
+    try {
+      await navigator.clipboard.writeText(buildReminderWhatsAppText(rem));
+      setCopiedRemId(rem.fecha_id);
+      window.setTimeout(() => setCopiedRemId(null), 2200);
+    } catch {
+      setError("No se pudo copiar al portapapeles.");
+    }
+  };
+
+  return (
+                    <Link
+                      key={o.id}
+                      to="/orders"
+                      className="py-2.5 flex flex-wrap items-center justify-between gap-2 hover:bg-surface-subtle/50 rounded-control px-2 -mx-2 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-caption text-brand-700 font-semibold">
+                            {o.codigo}
+                          </span>
+                          <span className="font-medium text-txt-main truncate">
+                            {o.cliente_nombre}
+                          </span>
+                          <Badge size="sm" variant={meta.variant}>
+                            {meta.label}
+                          </Badge>
+                        </div>
+                        <p className="text-caption text-txt-muted truncate">
+                          {o.fecha_entrega || "Sin fecha"}
+                          {o.hora_entrega ? ` · ${o.hora_entrega}` : ""} ·{" "}
+                          {o.items.map((it) => it.nombre).join(", ")}
+                        </p>
+                      </div>
+                      <span className="font-mono text-small font-semibold text-txt-main tabular-nums shrink-0">
+                        {o.saldo_pendiente_cop > 0
+                          ? `Saldo ${formatCOP(o.saldo_pendiente_cop)}`
+                          : "Pagado"}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </Card>
+          )}
+
+          {reminders.length > 0 && (
+            <Card>
+              <CardHeader
+                title="Cumpleaños y fechas especiales (30 días)"
+                icon={<Cake />}
+                iconTone="berry"
+                actionTo="/clients"
+                actionLabel="Ver clientes"
+              />
+              <div className="divide-y divide-border">
+                {reminders.slice(0, 4).map((rem) => (
+                  <div
+                    key={rem.fecha_id}
+                    className="py-2.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-small text-txt-main">
+                          {rem.cliente_nombre}
+                        </span>
+                        <Badge
+                          size="sm"
+                          variant={rem.dias_restantes <= 3 ? "warning" : "brand"}
+                        >
+                          {formatDaysUntilLabel(rem.dias_restantes)}
+                        </Badge>
+                      </div>
+                      <p className="text-caption text-txt-muted">
+                        {rem.etiqueta} · {formatSpecialDate(rem.mes, rem.dia)}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={copiedRemId === rem.fecha_id ? "mint" : "secondary"}
+                      icon={
+                        copiedRemId === rem.fecha_id ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )
+                      }
+                      onClick={() => handleCopyReminder(rem)}
+                    >
+                      {copiedRemId === rem.fecha_id ? "¡Copiado!" : "WhatsApp"}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
           <Card>
             <CardHeader
               title="Mis Recetas Recientes"
@@ -242,7 +401,17 @@ export function DashboardPage() {
               <ul className="divide-y divide-brand-200/70">
                 {pendingUpcoming.slice(0, 4).map((item) => {
                   const meta = upcomingStatusMeta[item.estado];
-                  return (
+                  const handleCopyReminder = async (rem: UpcomingReminder) => {
+    try {
+      await navigator.clipboard.writeText(buildReminderWhatsAppText(rem));
+      setCopiedRemId(rem.fecha_id);
+      window.setTimeout(() => setCopiedRemId(null), 2200);
+    } catch {
+      setError("No se pudo copiar al portapapeles.");
+    }
+  };
+
+  return (
                     <li
                       key={item.id}
                       className="py-2.5 flex items-center justify-between gap-3"
@@ -349,7 +518,17 @@ export function DashboardPage() {
                     : item.stock_bajo
                       ? "warning"
                       : "success";
-                  return (
+                  const handleCopyReminder = async (rem: UpcomingReminder) => {
+    try {
+      await navigator.clipboard.writeText(buildReminderWhatsAppText(rem));
+      setCopiedRemId(rem.fecha_id);
+      window.setTimeout(() => setCopiedRemId(null), 2200);
+    } catch {
+      setError("No se pudo copiar al portapapeles.");
+    }
+  };
+
+  return (
                     <li
                       key={item.id}
                       className="py-2 flex items-center justify-between gap-2"
@@ -440,7 +619,17 @@ export function DashboardPage() {
               <ul className="divide-y divide-brand-light">
                 {recent.map((ex) => {
                   const ok = Math.abs(ex.varianza_pct ?? 0) <= 5;
-                  return (
+                  const handleCopyReminder = async (rem: UpcomingReminder) => {
+    try {
+      await navigator.clipboard.writeText(buildReminderWhatsAppText(rem));
+      setCopiedRemId(rem.fecha_id);
+      window.setTimeout(() => setCopiedRemId(null), 2200);
+    } catch {
+      setError("No se pudo copiar al portapapeles.");
+    }
+  };
+
+  return (
                     <li
                       key={ex.id}
                       className="py-2.5 flex items-center justify-between gap-2"

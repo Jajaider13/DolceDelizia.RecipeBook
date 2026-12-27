@@ -16,7 +16,7 @@ import (
 
 const executionColumns = `
 	id, receta_id, estado, factor, rendimiento_esperado, unidad_rendimiento,
-	rendimiento_real, varianza_pct, notas, snapshot, started_at, completed_at`
+	rendimiento_real, varianza_pct, notas, snapshot, costo_snapshot, started_at, completed_at`
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -33,6 +33,7 @@ func NewRepository(db *sql.DB) *Repository {
 func scanExecution(row rowScanner) (Execution, error) {
 	var ex Execution
 	var rawSnapshot string
+	var rawCostSnapshot string
 	var startedRaw string
 	var completedRaw sql.NullString
 
@@ -47,6 +48,7 @@ func scanExecution(row rowScanner) (Execution, error) {
 		&ex.VarianzaPct,
 		&ex.Notas,
 		&rawSnapshot,
+		&rawCostSnapshot,
 		&startedRaw,
 		&completedRaw,
 	)
@@ -56,6 +58,12 @@ func scanExecution(row rowScanner) (Execution, error) {
 
 	if err := json.Unmarshal([]byte(rawSnapshot), &ex.Snapshot); err != nil {
 		return ex, fmt.Errorf("deserializando snapshot de ejecución %d: %w", ex.ID, err)
+	}
+	if strings.TrimSpace(rawCostSnapshot) != "" {
+		var cs CostSnapshot
+		if err := json.Unmarshal([]byte(rawCostSnapshot), &cs); err == nil {
+			ex.CostoSnapshot = &cs
+		}
 	}
 
 	if startedRaw != "" {
@@ -77,12 +85,18 @@ func (r *Repository) Create(ctx context.Context, ex Execution) (*Execution, erro
 	if err != nil {
 		return nil, fmt.Errorf("serializando snapshot: %w", err)
 	}
+	rawCost := ""
+	if ex.CostoSnapshot != nil {
+		if b, mErr := json.Marshal(ex.CostoSnapshot); mErr == nil {
+			rawCost = string(b)
+		}
+	}
 
 	const query = `
 		INSERT INTO ejecuciones (
-			receta_id, estado, factor, rendimiento_esperado, unidad_rendimiento, notas, snapshot
+			receta_id, estado, factor, rendimiento_esperado, unidad_rendimiento, notas, snapshot, costo_snapshot
 		)
-		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+		VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
 		RETURNING ` + executionColumns
 
 	created, err := scanExecution(r.db.QueryRowContext(ctx, query,
@@ -93,6 +107,7 @@ func (r *Repository) Create(ctx context.Context, ex Execution) (*Execution, erro
 		ex.UnidadRendimiento,
 		ex.Notas,
 		string(rawSnapshot),
+		rawCost,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("creando ejecución: %w", err)
@@ -142,12 +157,20 @@ func (r *Repository) List(ctx context.Context, params ListParams) ([]Execution, 
 	return items, rows.Err()
 }
 
-func (r *Repository) Finish(ctx context.Context, id int64, estado Status, realYield, variance *float64, notas *string) (*Execution, error) {
+func (r *Repository) Finish(ctx context.Context, id int64, estado Status, realYield, variance *float64, notas *string, costSnap *CostSnapshot) (*Execution, error) {
 	tx, err := r.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("iniciando transacción para cerrar ejecución %d: %w", id, err)
 	}
 	defer tx.Rollback()
+
+	var rawCost *string
+	if costSnap != nil {
+		if b, mErr := json.Marshal(costSnap); mErr == nil {
+			s := string(b)
+			rawCost = &s
+		}
+	}
 
 	const query = `
 		UPDATE ejecuciones
@@ -156,11 +179,12 @@ func (r *Repository) Finish(ctx context.Context, id int64, estado Status, realYi
 			rendimiento_real = COALESCE(?2, rendimiento_real),
 			varianza_pct     = COALESCE(?3, varianza_pct),
 			notas            = COALESCE(?4, notas),
+			costo_snapshot   = COALESCE(?5, costo_snapshot),
 			completed_at     = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
-		WHERE id = ?5 AND estado = 'in_progress'
+		WHERE id = ?6 AND estado = 'in_progress'
 		RETURNING ` + executionColumns
 
-	ex, err := scanExecution(tx.QueryRowContext(ctx, query, estado, realYield, variance, notas, id))
+	ex, err := scanExecution(tx.QueryRowContext(ctx, query, estado, realYield, variance, notas, rawCost, id))
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return nil, ErrInvalidStatus

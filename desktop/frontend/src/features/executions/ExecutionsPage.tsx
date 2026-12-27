@@ -7,6 +7,7 @@ import { executionsApi } from "./api";
 import type { Execution, StockDeduction } from "./types";
 import { FinishExecutionModal } from "./FinishExecutionModal";
 import { executionStatusMeta } from "../../lib/executionStatus";
+import { formatCOP } from "../../lib/currency";
 import {
   Alert,
   Badge,
@@ -174,6 +175,7 @@ export function ExecutionsPage() {
           { label: "Receta" },
           { label: "Estado" },
           { label: "Esperado / Real" },
+          { label: "Costo lote / u" },
           { label: "Varianza" },
           { label: "Detalle", align: "right" },
         ]}
@@ -200,6 +202,29 @@ export function ExecutionsPage() {
               <Td className="font-mono text-small text-txt-main">
                 {ex.rendimiento_esperado} {ex.unidad_rendimiento}
                 {ex.rendimiento_real !== undefined && ` → ${ex.rendimiento_real}`}
+              </Td>
+              <Td className="font-mono text-small tabular-nums">
+                {ex.costo_snapshot ? (
+                  <div>
+                    <span className="text-txt-main font-medium">
+                      {formatCOP(ex.costo_snapshot.costo_operativo_total)}
+                    </span>
+                    <span className="block text-caption text-txt-muted">
+                      {formatCOP(ex.costo_snapshot.costo_esperado_por_unidad)}/u
+                      {ex.costo_snapshot.costo_real_por_unidad !== undefined && (
+                        <>
+                          {" "}
+                          →{" "}
+                          <strong className="text-brand-700">
+                            {formatCOP(ex.costo_snapshot.costo_real_por_unidad)}/u
+                          </strong>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-txt-light">—</span>
+                )}
               </Td>
               <Td>
                 {ex.varianza_pct !== undefined ? (

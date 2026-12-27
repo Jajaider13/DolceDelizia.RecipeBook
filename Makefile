@@ -1,4 +1,4 @@
-.PHONY: help run dev test desktop desktop-open desktop-build desktop-build-mac desktop-build-windows desktop-installer-windows desktop-build-all
+.PHONY: help run dev test check desktop desktop-open desktop-build desktop-build-mac desktop-build-windows desktop-installer-windows desktop-build-all
 
 APP_MAIN ?= ./cmd/api/main.go
 export PATH := $(HOME)/go/bin:$(PATH)
@@ -21,6 +21,13 @@ dev: ## Levanta backend (127.0.0.1:8080) + frontend Vite (localhost:5173) juntos
 
 test: ## Ejecuta los tests del backend (SQLite embebido + imágenes)
 	go test -v -race ./...
+
+check: ## Ejecuta toda la suite de calidad (Go tests -race, vet, lint, frontend tests, build y Design System)
+	go test -race ./...
+	go vet ./...
+	@if command -v golangci-lint >/dev/null 2>&1; then golangci-lint run; else echo "ℹ️  golangci-lint no instalado localmente (se ejecuta en CI)"; fi
+	cd desktop/frontend && npm test && npm run lint && npx tsc --noEmit && npm run build
+	./scripts/check-design-system.sh
 
 desktop: ## Levanta la app de escritorio Wails en modo desarrollo (todo embebido)
 	cd desktop && wails dev

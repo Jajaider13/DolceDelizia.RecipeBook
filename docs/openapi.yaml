@@ -1,0 +1,192 @@
+openapi: 3.1.0
+info:
+  title: Dolce Delizia Local API
+  version: 2.0.0
+  description: API REST local embebida (Go + Gin + SQLite) consumida por el frontend React/Wails.
+servers:
+  - url: http://127.0.0.1:8080
+paths:
+  /health:
+    get:
+      summary: Estado de salud de la API y SQLite
+      responses:
+        "200":
+          description: OK
+  /api/v1/ingredients:
+    get:
+      summary: Listar ingredientes con costo unitario en COP
+      responses:
+        "200":
+          description: Lista de ingredientes
+    post:
+      summary: Crear ingrediente con presentación de compra o costo estimado
+      responses:
+        "201":
+          description: Ingrediente creado
+  /api/v1/ingredients/{id}/price-history:
+    get:
+      summary: Historial de precios del ingrediente
+      responses:
+        "200":
+          description: Lista ordenada DESC con variación porcentual
+  /api/v1/recipes:
+    get:
+      summary: Listar recetas
+      responses:
+        "200":
+          description: Lista de recetas
+    post:
+      summary: Crear receta con ingredientes, sub-recetas, pasos, tiempos y costos extra
+      responses:
+        "201":
+          description: Receta creada
+  /api/v1/recipes/{id}/scale:
+    post:
+      summary: Escalar receta y consolidar ingredientes y tiempos recursivamente
+      responses:
+        "200":
+          description: Receta escalada
+  /api/v1/costs/config:
+    get:
+      summary: Obtener configuración global de costos en COP
+      responses:
+        "200":
+          description: Configuración de costos
+    put:
+      summary: Guardar configuración global de costos en COP
+      responses:
+        "200":
+          description: Configuración actualizada
+  /api/v1/costs/overview:
+    get:
+      summary: Resumen general de rentabilidad de todas las recetas
+      responses:
+        "200":
+          description: Resumen y tabla de rentabilidad
+  /api/v1/costs/recipes/{id}/calculate:
+    post:
+      summary: Calcular costos, margen real, precio sugerido/fijado y desglose en vivo
+      responses:
+        "200":
+          description: Resultado detallado de costos
+  /api/v1/costs/modular/calculate:
+    post:
+      summary: Calcular torta modular combinando múltiples capas/recetas, tiempo de armado y extras en COP
+      responses:
+        "200":
+          description: Resultado modular con ingredientes consolidados, resumen por capa y desglose en COP
+  /api/v1/executions:
+    get:
+      summary: Listar tandas de producción
+      responses:
+        "200":
+          description: Lista de ejecuciones con snapshot de costos
+  /api/v1/system/backup:
+    get:
+      summary: Descargar respaldo completo .zip (dolcedelizia.db + images + manifest.json)
+      responses:
+        "200":
+          description: Archivo application/zip
+  /api/v1/system/restore:
+    post:
+      summary: Restaurar base de datos e imágenes desde un .zip validado
+      responses:
+        "200":
+          description: Resumen de restauración y ruta de respaldo de seguridad previo
+  /api/v1/system/update/check:
+    get:
+      summary: Verificar si existe una nueva versión publicada en GitHub Releases (100% tolerante a offline)
+      responses:
+        "200":
+          description: Estado de versión actual, versión más reciente y notas del release
+  /api/v1/system/update/apply:
+    post:
+      summary: Descargar el instalador de la última versión, verificar SHA-256 y ejecutarlo
+      responses:
+        "200":
+          description: Resultado de descarga, verificación de integridad y ejecución del instalador
+  /api/v1/orders:
+    get:
+      summary: Listar pedidos con ítems, pagos y saldo pendiente en COP
+      responses:
+        "200":
+          description: Lista de pedidos
+    post:
+      summary: Crear pedido multi-ítem con cálculo automático de totales y ganancia
+      responses:
+        "201":
+          description: Pedido creado
+  /api/v1/orders/{id}/payments:
+    post:
+      summary: Registrar un abono o pago en COP (efectivo, nequi, daviplata, transferencia)
+      responses:
+        "201":
+          description: Pedido actualizado con el nuevo pago y saldo recalculado
+  /api/v1/orders/{id}/items/{itemId}/start-production:
+    post:
+      summary: Iniciar tanda de producción desde un ítem de receta del pedido
+      responses:
+        "200":
+          description: Pedido actualizado con ejecucion_id vinculado y estado en_produccion
+  /api/v1/shopping/generate:
+    post:
+      summary: Generar lista de compras consolidada desde pedidos, recetas y stock bajo de despensa
+      responses:
+        "200":
+          description: Lista de insumos faltantes con paquetes sugeridos y presupuesto en COP
+  /api/v1/shopping/purchase:
+    post:
+      summary: Registrar compra de un insumo, sumar a Mi Despensa y actualizar precio en catálogo
+      responses:
+        "200":
+          description: Resultado con ítem de despensa e ingrediente actualizado
+  /api/v1/finance/summary:
+    get:
+      summary: Resumen financiero mensual en COP, punto de equilibrio, fondo de crecimiento y tendencia 6m
+      responses:
+        "200":
+          description: Resumen mensual financiero
+  /api/v1/finance/expenses:
+    get:
+      summary: Listar gastos registrados por mes y categoría
+      responses:
+        "200":
+          description: Lista de gastos
+    post:
+      summary: Registrar un gasto fijo o variable en COP
+      responses:
+        "201":
+          description: Gasto registrado
+  /api/v1/clients:
+    get:
+      summary: Listar clientes con alergias, gustos, fechas especiales y métricas de pedidos
+      responses:
+        "200":
+          description: Lista de clientes
+    post:
+      summary: Crear cliente con alergias, preferencias y fechas especiales
+      responses:
+        "201":
+          description: Cliente creado
+  /api/v1/clients/{id}:
+    get:
+      summary: Detalle de cliente con historial completo de pedidos
+      responses:
+        "200":
+          description: Ficha detallada del cliente
+    patch:
+      summary: Actualizar datos y fechas especiales del cliente
+      responses:
+        "200":
+          description: Cliente actualizado
+    delete:
+      summary: Eliminar cliente (mantiene sus pedidos históricos desvinculados)
+      responses:
+        "204":
+          description: Cliente eliminado
+  /api/v1/clients/reminders:
+    get:
+      summary: Próximos cumpleaños y fechas especiales de clientes en los próximos N días
+      responses:
+        "200":
+          description: Lista ordenada de recordatorios próximos

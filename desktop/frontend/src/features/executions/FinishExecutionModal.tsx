@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ListOrdered } from "lucide-react";
 import type { Execution } from "./types";
 import { executionStatusMeta } from "../../lib/executionStatus";
+import { formatCOP } from "../../lib/currency";
 import {
   Alert,
   Badge,
@@ -120,6 +121,55 @@ export function FinishExecutionModal({
             </div>
           )}
         </div>
+
+        {execution.costo_snapshot && (
+          <div className="rounded-control bg-brand-50 border border-brand-200 p-3.5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-caption uppercase tracking-wide text-brand-700">
+                Snapshot de costos (COP)
+              </h3>
+              <div className="flex items-center gap-1.5">
+                {execution.costo_snapshot.usa_estimados && (
+                  <Badge size="sm" variant="accent">
+                    Estimado
+                  </Badge>
+                )}
+                {execution.costo_snapshot.costo_incompleto && (
+                  <Badge size="sm" variant="warning">
+                    Faltaban precios
+                  </Badge>
+                )}
+              </div>
+            </div>
+            <ul>
+              <KeyValueRow
+                label="Costo operativo del lote"
+                value={formatCOP(execution.costo_snapshot.costo_operativo_total)}
+              />
+              <KeyValueRow
+                label={`Costo esperado por ${execution.unidad_rendimiento}`}
+                value={formatCOP(execution.costo_snapshot.costo_esperado_por_unidad)}
+              />
+              {execution.costo_snapshot.costo_real_por_unidad !== undefined && (
+                <KeyValueRow
+                  label={`Costo real por ${execution.unidad_rendimiento}`}
+                  value={formatCOP(execution.costo_snapshot.costo_real_por_unidad)}
+                />
+              )}
+              <KeyValueRow
+                label={
+                  execution.costo_snapshot.precio_fijado
+                    ? "Precio fijado del lote"
+                    : "Precio sugerido del lote"
+                }
+                value={formatCOP(
+                  execution.costo_snapshot.precio_fijado ??
+                    execution.costo_snapshot.precio_sugerido,
+                )}
+              />
+            </ul>
+          </div>
+        )}
 
         {execution.estado === "in_progress" ? (
           <div className="space-y-3.5 pt-2 border-t border-brand-light">
