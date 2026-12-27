@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   BookOpen,
+  Calculator,
   Crop,
   ImagePlus,
   Layers,
@@ -13,6 +14,8 @@ import {
 } from "lucide-react";
 import { ingredientsApi } from "../ingredients/api";
 import type { Ingredient } from "../ingredients/types";
+import type { ExtraCostItem } from "../costing/types";
+import { FreeExtrasEditor } from "../costing/components/FreeExtrasEditor";
 import { recipesApi } from "./api";
 import { mediaUrl } from "../../api/client";
 import type {
@@ -66,6 +69,15 @@ export function RecipeFormPage() {
   const [subRecetas, setSubRecetas] = useState<RecipeSubRecipe[]>([]);
   const [pasos, setPasos] = useState<RecipeStep[]>([]);
 
+  const [tiempoActivoMin, setTiempoActivoMin] = useState<number | undefined>(0);
+  const [tiempoHornoMin, setTiempoHornoMin] = useState<number | undefined>(0);
+  const [sobreescribirTiempoSub, setSobreescribirTiempoSub] = useState(false);
+  const [costoEstimadoRapido, setCostoEstimadoRapido] = useState<number | undefined>(undefined);
+  const [precioVentaFijado, setPrecioVentaFijado] = useState<number | undefined>(undefined);
+  const [moldeDiametroCm, setMoldeDiametroCm] = useState<number | undefined>(undefined);
+  const [moldeAltoCm, setMoldeAltoCm] = useState<number | undefined>(undefined);
+  const [costosExtra, setCostosExtra] = useState<ExtraCostItem[]>([]);
+
   const [existingImageUrl, setExistingImageUrl] = useState("");
   const [rawImageFile, setRawImageFile] = useState<File | null>(null);
   const [cropOpen, setCropOpen] = useState(false);
@@ -101,6 +113,14 @@ export function RecipeFormPage() {
           setIngredientes(rec.ingredientes ?? []);
           setSubRecetas(rec.sub_recetas ?? []);
           setPasos(rec.pasos ?? []);
+          setTiempoActivoMin(rec.tiempo_activo_min ?? 0);
+          setTiempoHornoMin(rec.tiempo_horno_min ?? 0);
+          setSobreescribirTiempoSub(Boolean(rec.sobreescribir_tiempo_subrecetas));
+          setCostoEstimadoRapido(rec.costo_estimado_rapido);
+          setPrecioVentaFijado(rec.precio_venta_fijado);
+          setMoldeDiametroCm(rec.molde_diametro_cm ?? undefined);
+          setMoldeAltoCm(rec.molde_alto_cm ?? undefined);
+          setCostosExtra(rec.costos_extra ?? []);
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Error cargando datos");
@@ -246,6 +266,16 @@ export function RecipeFormPage() {
       clasificacion,
       rendimiento_base: rendimientoBase,
       unidad_rendimiento: unidadRendimiento.trim(),
+      tiempo_activo_min: tiempoActivoMin ?? 0,
+      tiempo_horno_min: tiempoHornoMin ?? 0,
+      sobreescribir_tiempo_subrecetas: sobreescribirTiempoSub,
+      costo_estimado_rapido:
+        costoEstimadoRapido && costoEstimadoRapido > 0 ? costoEstimadoRapido : null,
+      precio_venta_fijado:
+        precioVentaFijado && precioVentaFijado > 0 ? precioVentaFijado : null,
+      molde_diametro_cm:
+        moldeDiametroCm && moldeDiametroCm > 0 ? moldeDiametroCm : null,
+      molde_alto_cm: moldeAltoCm && moldeAltoCm > 0 ? moldeAltoCm : null,
       ingredientes: ingredientes.map((row) => {
         const found = catalogIngredients.find((i) => i.id === row.ingrediente_id);
         return {
@@ -258,6 +288,9 @@ export function RecipeFormPage() {
         orden: idx + 1,
         instruccion: p.instruccion.trim(),
       })),
+      costos_extra: costosExtra
+        .filter((e) => e.nombre.trim() !== "")
+        .map((e) => ({ ...e, nombre: e.nombre.trim() })),
     };
 
     try {
@@ -672,6 +705,117 @@ export function RecipeFormPage() {
               ))}
             </div>
           )}
+        </Card>
+
+        <Card className="space-y-5">
+          <CardHeader
+            title="Tiempos, Costos extra y Precio (COP)"
+            icon={<Calculator />}
+            iconTone="berry"
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Field
+              label="Tiempo activo (min)"
+              htmlFor="rec-t-activo"
+              hint="Preparación, armado y decoración"
+            >
+              <NumberInput
+                id="rec-t-activo"
+                value={tiempoActivoMin}
+                onValueChange={setTiempoActivoMin}
+                placeholder="0"
+              />
+            </Field>
+
+            <Field
+              label="Tiempo de horno (min)"
+              htmlFor="rec-t-horno"
+              hint="Uso de horno o equipo"
+            >
+              <NumberInput
+                id="rec-t-horno"
+                value={tiempoHornoMin}
+                onValueChange={setTiempoHornoMin}
+                placeholder="0"
+              />
+            </Field>
+
+            <Field
+              label="Costo estimado rápido MP (COP)"
+              htmlFor="rec-est-mp"
+              hint="Opcional si aún faltan precios de ingredientes"
+            >
+              <NumberInput
+                id="rec-est-mp"
+                value={costoEstimadoRapido}
+                onValueChange={setCostoEstimadoRapido}
+                placeholder="Opcional"
+              />
+            </Field>
+
+            <Field
+              label="Precio de venta fijado (COP)"
+              htmlFor="rec-precio-fijo"
+              hint="Opcional: a cuánto vendes el rendimiento base"
+            >
+              <NumberInput
+                id="rec-precio-fijo"
+                value={precioVentaFijado}
+                onValueChange={setPrecioVentaFijado}
+                placeholder="Opcional"
+              />
+            </Field>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field
+              label="Diámetro molde redondo base (cm)"
+              htmlFor="rec-molde-d"
+              hint="Opcional: precarga el conversor de moldes al escalar o cotizar"
+            >
+              <NumberInput
+                id="rec-molde-d"
+                value={moldeDiametroCm}
+                onValueChange={setMoldeDiametroCm}
+                placeholder="Ej. 20"
+              />
+            </Field>
+            <Field
+              label="Alto molde redondo base (cm)"
+              htmlFor="rec-molde-h"
+              hint="Opcional: útil si trabajas tortas altas (8, 10, 12 cm)"
+            >
+              <NumberInput
+                id="rec-molde-h"
+                value={moldeAltoCm}
+                onValueChange={setMoldeAltoCm}
+                placeholder="Ej. 8"
+              />
+            </Field>
+          </div>
+
+          <label className="inline-flex items-center gap-2 text-small text-txt-main cursor-pointer">
+            <input
+              type="checkbox"
+              checked={sobreescribirTiempoSub}
+              onChange={(e) => setSobreescribirTiempoSub(e.target.checked)}
+              className="accent-brand-600"
+            />
+            <span>
+              Usar solo estos tiempos (no sumar automáticamente los tiempos de las sub-recetas)
+            </span>
+          </label>
+
+          <div className="pt-3 border-t border-brand-light">
+            <FreeExtrasEditor
+              title="Costos extra / empaques / estimados de esta receta"
+              items={costosExtra}
+              onChange={setCostosExtra}
+              emptyText="Agrega cajas, bases, cintas, decoración o cualquier costo estimado asociado a esta receta."
+              addLabel="Agregar costo extra"
+            />
+          </div>
         </Card>
 
         <div className="sticky bottom-0 flex items-center justify-between gap-3 rounded-card border border-brand-light bg-surface/92 backdrop-blur-md px-5 py-3.5 shadow-soft">

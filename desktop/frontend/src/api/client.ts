@@ -31,6 +31,10 @@ export function getApiOrigin(): string {
   return apiOrigin;
 }
 
+export function getApiBaseUrl(): string {
+  return `${apiOrigin}/api/v1`;
+}
+
 export function mediaUrl(path?: string): string {
   if (!path) return "";
   if (

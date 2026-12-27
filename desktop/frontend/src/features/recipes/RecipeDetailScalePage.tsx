@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   BookOpen,
+  Calculator,
   Heart,
   Layers,
   ListOrdered,
@@ -17,6 +18,14 @@ import type { Ingredient } from "../ingredients/types";
 import { executionsApi } from "../executions/api";
 import { pantryApi } from "../pantry/api";
 import type { PantryItem } from "../pantry/types";
+import { costingApi } from "../costing/api";
+import type { CostResult } from "../costing/types";
+import { CostBreakdownVisual } from "../costing/components/CostBreakdownVisual";
+import {
+  MarginControls,
+  type MarginDraft,
+} from "../costing/components/MarginControls";
+import { formatCOP } from "../../lib/currency";
 import { evaluateRecipeStock } from "../../lib/stockCheck";
 import { recipesApi } from "./api";
 import type { Recipe, ScaledRecipe, ScaledSubRecipe } from "./types";
@@ -33,6 +42,7 @@ import {
   KeyValueRow,
   NumberInput,
   PageHeader,
+  PanConverterPanel,
   SegmentedControl,
   Skeleton,
 } from "../../components";
@@ -100,7 +110,7 @@ export function RecipeDetailScalePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [mode, setMode] = useState<"target_yield" | "factor">("target_yield");
+  const [mode, setMode] = useState<"target_yield" | "factor" | "pan">("target_yield");
   const [value, setValue] = useState<number | undefined>(1);
   const [scaled, setScaled] = useState<ScaledRecipe | null>(null);
   const [scaling, setScaling] = useState(false);
@@ -108,6 +118,109 @@ export function RecipeDetailScalePage() {
   const [execNotes, setExecNotes] = useState("");
   const [starting, setStarting] = useState(false);
   const [togglingFav, setTogglingFav] = useState(false);
+
+  const [costResult, setCostResult] = useState<CostResult | null>(null);
+  const [marginDraft, setMarginDraft] = useState<MarginDraft | null>(null);
+  const [marginDirty, setMarginDirty] = useState(false);
+  const [savingPricing, setSavingPricing] = useState(false);
+  const [pricingMsg, setPricingMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!recipe || !scaled) return;
+    let cancelled = false;
+    const payload =
+      marginDirty && marginDraft
+        ? {
+            factor: scaled.factor,
+            margen_ganancia_pct: marginDraft.margen_ganancia_pct,
+            crecimiento_pct: marginDraft.crecimiento_pct,
+            servicios_pct: marginDraft.servicios_pct,
+            comision_pct: marginDraft.comision_pct,
+            precio_venta_simulado:
+              marginDraft.precio_venta_simulado &&
+              marginDraft.precio_venta_simulado > 0
+                ? marginDraft.precio_venta_simulado
+                : undefined,
+          }
+        : { factor: scaled.factor };
+
+    const sumPct = marginDraft
+      ? (marginDraft.margen_ganancia_pct || 0) +
+        (marginDraft.crecimiento_pct || 0) +
+        (marginDraft.comision_pct || 0)
+      : 0;
+    if (marginDirty && sumPct >= 95) return;
+
+    const timer = window.setTimeout(() => {
+      costingApi
+        .calculateRecipe(recipe.id, payload)
+        .then((res) => {
+          if (cancelled) return;
+          setCostResult(res);
+          if (!marginDirty) {
+            setMarginDraft({
+              margen_ganancia_pct: res.parametros_aplicados.margen_ganancia_pct,
+              crecimiento_pct: res.parametros_aplicados.crecimiento_pct,
+              servicios_pct: res.parametros_aplicados.servicios_pct,
+              comision_pct: res.parametros_aplicados.comision_pct,
+              precio_venta_simulado: res.precio_fijado_eval?.precio_fijado,
+            });
+          }
+        })
+        .catch(() => {
+          // No bloquear el escalado si hay error transitorio de costos
+        });
+    }, 150);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [recipe, scaled, marginDraft, marginDirty]);
+
+  const handleSaveRecipeMargins = async () => {
+    if (!recipe || !marginDraft) return;
+    setSavingPricing(true);
+    setPricingMsg(null);
+    try {
+      const updated = await recipesApi.patch(recipe.id, {
+        margen_ganancia_pct: marginDraft.margen_ganancia_pct,
+        crecimiento_pct: marginDraft.crecimiento_pct,
+        servicios_pct: marginDraft.servicios_pct,
+        comision_pct: marginDraft.comision_pct,
+      });
+      setRecipe(updated);
+      setMarginDirty(false);
+      setPricingMsg("Márgenes guardados en esta receta.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error guardando márgenes");
+    } finally {
+      setSavingPricing(false);
+    }
+  };
+
+  const handleSaveRecipeFixedPrice = async () => {
+    if (!recipe || !marginDraft?.precio_venta_simulado || !scaled) return;
+    setSavingPricing(true);
+    setPricingMsg(null);
+    try {
+      const basePrice = Math.round(
+        marginDraft.precio_venta_simulado / (scaled.factor || 1),
+      );
+      const updated = await recipesApi.patch(recipe.id, {
+        precio_venta_fijado: basePrice,
+      });
+      setRecipe(updated);
+      setMarginDirty(false);
+      setPricingMsg(
+        `Precio fijado guardado (${formatCOP(basePrice)} para el rendimiento base).`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error fijando precio");
+    } finally {
+      setSavingPricing(false);
+    }
+  };
 
   const ingredientMap = useMemo(() => {
     const map = new Map<number, string>();
@@ -400,40 +513,61 @@ export function RecipeDetailScalePage() {
             />
 
             <form onSubmit={handleScale} className="space-y-3">
-              <SegmentedControl<"target_yield" | "factor">
+              <SegmentedControl<"target_yield" | "factor" | "pan">
                 aria-label="Modo de escalado"
                 value={mode}
                 onChange={(m) => {
                   setMode(m);
-                  setValue(m === "target_yield" ? recipe.rendimiento_base : 1);
+                  if (m === "target_yield") {
+                    setValue(recipe.rendimiento_base);
+                  } else if (m === "factor") {
+                    setValue(1);
+                  }
                 }}
                 options={[
                   {
                     value: "target_yield",
-                    label: `Por rendimiento (${recipe.unidad_rendimiento})`,
+                    label: `${recipe.unidad_rendimiento}`,
                   },
-                  { value: "factor", label: "Por factor (x)" },
+                  { value: "factor", label: "Factor (x)" },
+                  { value: "pan", label: "Por molde" },
                 ]}
               />
 
-              <div className="flex gap-2">
-                <NumberInput
-                  required
-                  value={value}
-                  onValueChange={setValue}
-                  placeholder={
-                    mode === "target_yield"
-                      ? String(recipe.rendimiento_base)
-                      : "1"
-                  }
-                  aria-label={
-                    mode === "target_yield" ? "Rendimiento objetivo" : "Factor"
-                  }
+              {mode === "pan" ? (
+                <PanConverterPanel
+                  baseDiameter={recipe.molde_diametro_cm}
+                  baseHeight={recipe.molde_alto_cm}
+                  baseYield={recipe.rendimiento_base}
+                  yieldUnit={recipe.unidad_rendimiento}
+                  onFactorChange={(f) => {
+                    setValue(f);
+                    recipesApi
+                      .scale(recipe.id, { factor: f })
+                      .then(setScaled)
+                      .catch(() => {});
+                  }}
                 />
-                <Button type="submit" loading={scaling}>
-                  Calcular
-                </Button>
-              </div>
+              ) : (
+                <div className="flex gap-2">
+                  <NumberInput
+                    required
+                    value={value}
+                    onValueChange={setValue}
+                    placeholder={
+                      mode === "target_yield"
+                        ? String(recipe.rendimiento_base)
+                        : "1"
+                    }
+                    aria-label={
+                      mode === "target_yield" ? "Rendimiento objetivo" : "Factor"
+                    }
+                  />
+                  <Button type="submit" loading={scaling}>
+                    Calcular
+                  </Button>
+                </div>
+              )}
             </form>
 
             {scaled && (
@@ -597,6 +731,49 @@ export function RecipeDetailScalePage() {
           </Card>
         </div>
       </div>
+
+      {/* Costos, Precio y Ganancia en vivo */}
+      {costResult && (
+        <Card className="space-y-5">
+          <CardHeader
+            title="Costos, Precio y Ganancia (COP)"
+            icon={<Calculator />}
+            iconTone="berry"
+            action={
+              <ButtonLink
+                to={`/costs?tab=quoter&recipeId=${recipe.id}`}
+                size="sm"
+                variant="secondary"
+                icon={<Calculator className="w-3.5 h-3.5" />}
+              >
+                Abrir en Cotizador
+              </ButtonLink>
+            }
+          />
+
+          {pricingMsg && <Alert kind="success">{pricingMsg}</Alert>}
+
+          <CostBreakdownVisual result={costResult} />
+
+          {marginDraft && (
+            <MarginControls
+              value={marginDraft}
+              onChange={(next) => {
+                setMarginDraft(next);
+                setMarginDirty(true);
+              }}
+              onReset={() => setMarginDirty(false)}
+              onSaveMargins={handleSaveRecipeMargins}
+              onSaveFixedPrice={handleSaveRecipeFixedPrice}
+              saving={savingPricing}
+              showServicesPct={
+                costResult.parametros_aplicados.modo_servicios === "porcentaje"
+              }
+              dirty={marginDirty}
+            />
+          )}
+        </Card>
+      )}
     </div>
   );
 }

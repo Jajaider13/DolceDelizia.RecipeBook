@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, dev]
+  push:
+    branches: [main]
+  schedule:
+    # Auditoría semanal de vulnerabilidades (lunes 12:00 UTC) incluso sin commits nuevos
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  backend:
+    name: Backend (Go + SQLite + Lint)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Go Vet
+        run: go vet ./...
+
+      - name: Go Test (race)
+        run: go test -race -count=1 ./...
+
+      - name: Build CLI API binary
+        run: go build -o /tmp/dolcedelizia-api ./cmd/api
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.1
+
+  frontend:
+    name: Frontend + Desktop Build Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: desktop/frontend
+        run: npm ci
+
+      - name: Unit & Component Tests (Vitest)
+        working-directory: desktop/frontend
+        run: npm test
+
+      - name: Lint (Biome)
+        working-directory: desktop/frontend
+        run: npm run lint
+
+      - name: TypeScript & Production Build
+        working-directory: desktop/frontend
+        run: npx tsc --noEmit && npm run build
+
+      - name: Design System Guardrail
+        run: ./scripts/check-design-system.sh
+
+      - name: Setup Go (for Wails desktop vet)
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Desktop Go Vet (with embedded frontend/dist)
+        working-directory: desktop
+        run: go vet ./...
+
+  security:
+    name: Security & Vulnerability Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Go Vulnerability Check (govulncheck)
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - name: Frontend Dependency Audit (npm audit high/critical)
+        working-directory: desktop/frontend
+        run: npm audit --audit-level=high
+
+      - name: Secrets & Repository Hygiene Check
+        run: |
+          if [ -n "$(git ls-files '.env' '.env.*' | grep -v '\.example$' || true)" ]; then
+            echo "❌ Se detectó un archivo .env trackeado en Git."
+            exit 1
+          fi
+          if grep -rnE "(BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})" internal/ pkg/ desktop/app.go desktop/frontend/src/ .github/ scripts/; then
+            echo "❌ Se detectó un posible secreto o clave privada en el código."
+            exit 1
+          fi
+          echo "✅ Higiene y escaneo de secretos limpio."

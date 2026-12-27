@@ -17,6 +17,7 @@ type AppInfo struct {
 	DataDir    string `json:"data_dir"`
 	DBPath     string `json:"db_path"`
 	ImagesDir  string `json:"images_dir"`
+	LogsPath   string `json:"logs_path"`
 }
 
 // App struct
@@ -38,6 +39,11 @@ func (a *App) startup(ctx context.Context) {
 	srv, err := localapp.Start(ctx, localapp.Options{
 		Addr:        "127.0.0.1:0",
 		ReleaseMode: true,
+		OnQuit: func() {
+			if a.ctx != nil {
+				wruntime.Quit(a.ctx)
+			}
+		},
 	})
 	if err != nil {
 		a.startErr = err.Error()
@@ -78,6 +84,7 @@ func (a *App) GetAppInfo() AppInfo {
 		DataDir:    a.server.DataDir(),
 		DBPath:     a.server.DBPath(),
 		ImagesDir:  a.server.ImagesDir(),
+		LogsPath:   a.server.LogsPath(),
 	}
 }
 

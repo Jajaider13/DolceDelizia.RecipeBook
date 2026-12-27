@@ -20,6 +20,9 @@ type ScaledRecipe struct {
 	Factor                   float64                  `json:"factor"`
 	RendimientoEsperado      float64                  `json:"rendimiento_esperado"`
 	UnidadRendimiento        string                   `json:"unidad_rendimiento"`
+	TiempoActivoTotalMin     float64                  `json:"tiempo_activo_total_min"`
+	TiempoHornoTotalMin      float64                  `json:"tiempo_horno_total_min"`
+	TiemposDesdeSubrecetas   bool                     `json:"tiempos_desde_subrecetas"`
 	IngredientesConsolidados []ConsolidatedIngredient `json:"ingredientes_consolidados"`
 	Desglose                 ScaledBreakdown          `json:"desglose"`
 	Pasos                    []RecipeStep             `json:"pasos,omitempty"`
@@ -74,7 +77,7 @@ func (s *Service) Scale(ctx context.Context, id int64, input ScaleInput) (*Scale
 	consolidated := make(map[int64]*ConsolidatedIngredient)
 	visited := map[int64]bool{root.ID: true}
 
-	breakdown, err := s.scaleNode(ctx, root, factor, visited, consolidated)
+	breakdown, activeMin, ovenMin, fromSubs, err := s.scaleNode(ctx, root, factor, visited, consolidated)
 	if err != nil {
 		return nil, err
 	}
@@ -94,6 +97,9 @@ func (s *Service) Scale(ctx context.Context, id int64, input ScaleInput) (*Scale
 		Factor:                   round2(factor),
 		RendimientoEsperado:      round2(root.RendimientoBase * factor),
 		UnidadRendimiento:        root.UnidadRendimiento,
+		TiempoActivoTotalMin:     round2(activeMin),
+		TiempoHornoTotalMin:      round2(ovenMin),
+		TiemposDesdeSubrecetas:   fromSubs,
 		IngredientesConsolidados: totals,
 		Desglose:                 breakdown,
 		Pasos:                    root.Pasos,
@@ -106,7 +112,7 @@ func (s *Service) scaleNode(
 	factor float64,
 	visited map[int64]bool,
 	consolidated map[int64]*ConsolidatedIngredient,
-) (ScaledBreakdown, error) {
+) (ScaledBreakdown, float64, float64, bool, error) {
 	var out ScaledBreakdown
 
 	for _, ing := range rec.Ingredientes {
@@ -133,24 +139,34 @@ func (s *Service) scaleNode(
 		}
 	}
 
+	subActiveTotal := 0.0
+	subOvenTotal := 0.0
+	anyChildFromSubs := false
+
 	for _, sub := range rec.SubRecetas {
 		if visited[sub.SubRecetaID] {
-			return ScaledBreakdown{}, fmt.Errorf("%w: receta %d -> sub-receta %d", ErrCycleDetected, rec.ID, sub.SubRecetaID)
+			return ScaledBreakdown{}, 0, 0, false, fmt.Errorf("%w: receta %d -> sub-receta %d", ErrCycleDetected, rec.ID, sub.SubRecetaID)
 		}
 
 		subRec, err := s.repo.GetByID(ctx, sub.SubRecetaID)
 		if err != nil {
-			return ScaledBreakdown{}, err
+			return ScaledBreakdown{}, 0, 0, false, err
 		}
 
 		targetQty := sub.Cantidad * factor
 		subFactor := targetQty / subRec.RendimientoBase
 
 		visited[subRec.ID] = true
-		subBreakdown, err := s.scaleNode(ctx, subRec, subFactor, visited, consolidated)
+		subBreakdown, childActive, childOven, childFromSubs, err := s.scaleNode(ctx, subRec, subFactor, visited, consolidated)
 		delete(visited, subRec.ID)
 		if err != nil {
-			return ScaledBreakdown{}, err
+			return ScaledBreakdown{}, 0, 0, false, err
+		}
+
+		subActiveTotal += childActive
+		subOvenTotal += childOven
+		if childActive > 0 || childOven > 0 || childFromSubs {
+			anyChildFromSubs = true
 		}
 
 		out.SubRecetas = append(out.SubRecetas, ScaledSubRecipe{
@@ -163,7 +179,13 @@ func (s *Service) scaleNode(
 		})
 	}
 
-	return out, nil
+	ownActive := rec.TiempoActivoMin * factor
+	ownOven := rec.TiempoHornoMin * factor
+	if rec.SobreescribirTiempoSubrecetas {
+		return out, ownActive, ownOven, false, nil
+	}
+
+	return out, ownActive + subActiveTotal, ownOven + subOvenTotal, anyChildFromSubs, nil
 }
 
 func round2(v float64) float64 {

@@ -35,54 +35,106 @@ func (h *Handler) RegisterRoutes(rg *gin.RouterGroup) {
 }
 
 type createRequest struct {
-	Nombre            string             `json:"nombre" binding:"required"`
-	Descripcion       string             `json:"descripcion"`
-	Clasificacion     string             `json:"clasificacion"`
-	RendimientoBase   float64            `json:"rendimiento_base" binding:"required"`
-	UnidadRendimiento string             `json:"unidad_rendimiento"`
-	EsFavorita        bool               `json:"es_favorita"`
-	Ingredientes      []RecipeIngredient `json:"ingredientes"`
-	SubRecetas        []RecipeSubRecipe  `json:"sub_recetas"`
-	Pasos             []RecipeStep       `json:"pasos"`
+	Nombre                        string             `json:"nombre" binding:"required"`
+	Descripcion                   string             `json:"descripcion"`
+	Clasificacion                 string             `json:"clasificacion"`
+	RendimientoBase               float64            `json:"rendimiento_base" binding:"required"`
+	UnidadRendimiento             string             `json:"unidad_rendimiento"`
+	EsFavorita                    bool               `json:"es_favorita"`
+	TiempoActivoMin               float64            `json:"tiempo_activo_min"`
+	TiempoHornoMin                float64            `json:"tiempo_horno_min"`
+	SobreescribirTiempoSubrecetas bool               `json:"sobreescribir_tiempo_subrecetas"`
+	CostoEstimadoRapido           *float64           `json:"costo_estimado_rapido"`
+	PrecioVentaFijado             *float64           `json:"precio_venta_fijado"`
+	MargenGananciaPct             *float64           `json:"margen_ganancia_pct"`
+	CrecimientoPct                *float64           `json:"crecimiento_pct"`
+	ComisionPct                   *float64           `json:"comision_pct"`
+	MermaCocinaPct                *float64           `json:"merma_cocina_pct"`
+	ServiciosPct                  *float64           `json:"servicios_pct"`
+	MoldeDiametroCm               *float64           `json:"molde_diametro_cm"`
+	MoldeAltoCm                   *float64           `json:"molde_alto_cm"`
+	Ingredientes                  []RecipeIngredient `json:"ingredientes"`
+	SubRecetas                    []RecipeSubRecipe  `json:"sub_recetas"`
+	Pasos                         []RecipeStep       `json:"pasos"`
+	CostosExtra                   []RecipeExtraCost  `json:"costos_extra"`
 }
 
 func (r createRequest) toInput() CreateInput {
 	return CreateInput{
-		Nombre:            r.Nombre,
-		Descripcion:       r.Descripcion,
-		Clasificacion:     r.Clasificacion,
-		RendimientoBase:   r.RendimientoBase,
-		UnidadRendimiento: r.UnidadRendimiento,
-		EsFavorita:        r.EsFavorita,
-		Ingredientes:      r.Ingredientes,
-		SubRecetas:        r.SubRecetas,
-		Pasos:             r.Pasos,
+		Nombre:                        r.Nombre,
+		Descripcion:                   r.Descripcion,
+		Clasificacion:                 r.Clasificacion,
+		RendimientoBase:               r.RendimientoBase,
+		UnidadRendimiento:             r.UnidadRendimiento,
+		EsFavorita:                    r.EsFavorita,
+		TiempoActivoMin:               r.TiempoActivoMin,
+		TiempoHornoMin:                r.TiempoHornoMin,
+		SobreescribirTiempoSubrecetas: r.SobreescribirTiempoSubrecetas,
+		CostoEstimadoRapido:           r.CostoEstimadoRapido,
+		PrecioVentaFijado:             r.PrecioVentaFijado,
+		MargenGananciaPct:             r.MargenGananciaPct,
+		CrecimientoPct:                r.CrecimientoPct,
+		ComisionPct:                   r.ComisionPct,
+		MermaCocinaPct:                r.MermaCocinaPct,
+		ServiciosPct:                  r.ServiciosPct,
+		MoldeDiametroCm:               r.MoldeDiametroCm,
+		MoldeAltoCm:                   r.MoldeAltoCm,
+		Ingredientes:                  r.Ingredientes,
+		SubRecetas:                    r.SubRecetas,
+		Pasos:                         r.Pasos,
+		CostosExtra:                   r.CostosExtra,
 	}
 }
 
 type updateRequest struct {
-	Nombre            *string             `json:"nombre"`
-	Descripcion       *string             `json:"descripcion"`
-	Clasificacion     *string             `json:"clasificacion"`
-	RendimientoBase   *float64            `json:"rendimiento_base"`
-	UnidadRendimiento *string             `json:"unidad_rendimiento"`
-	EsFavorita        *bool               `json:"es_favorita"`
-	Ingredientes      *[]RecipeIngredient `json:"ingredientes"`
-	SubRecetas        *[]RecipeSubRecipe  `json:"sub_recetas"`
-	Pasos             *[]RecipeStep       `json:"pasos"`
+	Nombre                        *string             `json:"nombre"`
+	Descripcion                   *string             `json:"descripcion"`
+	Clasificacion                 *string             `json:"clasificacion"`
+	RendimientoBase               *float64            `json:"rendimiento_base"`
+	UnidadRendimiento             *string             `json:"unidad_rendimiento"`
+	EsFavorita                    *bool               `json:"es_favorita"`
+	TiempoActivoMin               *float64            `json:"tiempo_activo_min"`
+	TiempoHornoMin                *float64            `json:"tiempo_horno_min"`
+	SobreescribirTiempoSubrecetas *bool               `json:"sobreescribir_tiempo_subrecetas"`
+	CostoEstimadoRapido           NullableFloat       `json:"costo_estimado_rapido"`
+	PrecioVentaFijado             NullableFloat       `json:"precio_venta_fijado"`
+	MargenGananciaPct             NullableFloat       `json:"margen_ganancia_pct"`
+	CrecimientoPct                NullableFloat       `json:"crecimiento_pct"`
+	ComisionPct                   NullableFloat       `json:"comision_pct"`
+	MermaCocinaPct                NullableFloat       `json:"merma_cocina_pct"`
+	ServiciosPct                  NullableFloat       `json:"servicios_pct"`
+	MoldeDiametroCm               NullableFloat       `json:"molde_diametro_cm"`
+	MoldeAltoCm                   NullableFloat       `json:"molde_alto_cm"`
+	Ingredientes                  *[]RecipeIngredient `json:"ingredientes"`
+	SubRecetas                    *[]RecipeSubRecipe  `json:"sub_recetas"`
+	Pasos                         *[]RecipeStep       `json:"pasos"`
+	CostosExtra                   *[]RecipeExtraCost  `json:"costos_extra"`
 }
 
 func (r updateRequest) toInput() UpdateInput {
 	return UpdateInput{
-		Nombre:            r.Nombre,
-		Descripcion:       r.Descripcion,
-		Clasificacion:     r.Clasificacion,
-		RendimientoBase:   r.RendimientoBase,
-		UnidadRendimiento: r.UnidadRendimiento,
-		EsFavorita:        r.EsFavorita,
-		Ingredientes:      r.Ingredientes,
-		SubRecetas:        r.SubRecetas,
-		Pasos:             r.Pasos,
+		Nombre:                        r.Nombre,
+		Descripcion:                   r.Descripcion,
+		Clasificacion:                 r.Clasificacion,
+		RendimientoBase:               r.RendimientoBase,
+		UnidadRendimiento:             r.UnidadRendimiento,
+		EsFavorita:                    r.EsFavorita,
+		TiempoActivoMin:               r.TiempoActivoMin,
+		TiempoHornoMin:                r.TiempoHornoMin,
+		SobreescribirTiempoSubrecetas: r.SobreescribirTiempoSubrecetas,
+		CostoEstimadoRapido:           r.CostoEstimadoRapido,
+		PrecioVentaFijado:             r.PrecioVentaFijado,
+		MargenGananciaPct:             r.MargenGananciaPct,
+		CrecimientoPct:                r.CrecimientoPct,
+		ComisionPct:                   r.ComisionPct,
+		MermaCocinaPct:                r.MermaCocinaPct,
+		ServiciosPct:                  r.ServiciosPct,
+		MoldeDiametroCm:               r.MoldeDiametroCm,
+		MoldeAltoCm:                   r.MoldeAltoCm,
+		Ingredientes:                  r.Ingredientes,
+		SubRecetas:                    r.SubRecetas,
+		Pasos:                         r.Pasos,
+		CostosExtra:                   r.CostosExtra,
 	}
 }
 

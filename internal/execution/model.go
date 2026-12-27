@@ -25,6 +25,19 @@ type StockDeduction struct {
 	Detalle       string  `json:"detalle,omitempty"`
 }
 
+type CostSnapshot struct {
+	Moneda                 string   `json:"moneda"`
+	CostoBruto             float64  `json:"costo_bruto"`
+	CostoOperativoTotal    float64  `json:"costo_operativo_total"`
+	CostoEsperadoPorUnidad float64  `json:"costo_esperado_por_unidad"`
+	CostoRealPorUnidad     *float64 `json:"costo_real_por_unidad,omitempty"`
+	PrecioSugerido         float64  `json:"precio_sugerido"`
+	PrecioFijado           *float64 `json:"precio_fijado,omitempty"`
+	GananciaEsperadaCOP    float64  `json:"ganancia_esperada_cop"`
+	CostoIncompleto        bool     `json:"costo_incompleto"`
+	UsaEstimados           bool     `json:"usa_estimados"`
+}
+
 type Execution struct {
 	ID                  int64               `json:"id"`
 	RecetaID            int64               `json:"receta_id"`
@@ -36,6 +49,7 @@ type Execution struct {
 	VarianzaPct         *float64            `json:"varianza_pct,omitempty"`
 	Notas               string              `json:"notas,omitempty"`
 	Snapshot            recipe.ScaledRecipe `json:"snapshot"`
+	CostoSnapshot       *CostSnapshot       `json:"costo_snapshot,omitempty"`
 	StockDeductions     []StockDeduction    `json:"stock_deductions,omitempty"`
 	StartedAt           time.Time           `json:"started_at"`
 	CompletedAt         *time.Time          `json:"completed_at,omitempty"`

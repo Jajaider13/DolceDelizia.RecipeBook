@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -12,16 +13,24 @@ import (
 	"path/filepath"
 	"time"
 
+	"DolceDelizia.RecipeBook/internal/backup"
+	"DolceDelizia.RecipeBook/internal/client"
+	"DolceDelizia.RecipeBook/internal/costing"
 	"DolceDelizia.RecipeBook/internal/database"
 	"DolceDelizia.RecipeBook/internal/execution"
+	"DolceDelizia.RecipeBook/internal/finance"
 	apphttp "DolceDelizia.RecipeBook/internal/http"
 	"DolceDelizia.RecipeBook/internal/ingredient"
+	"DolceDelizia.RecipeBook/internal/logging"
 	"DolceDelizia.RecipeBook/internal/note"
+	"DolceDelizia.RecipeBook/internal/order"
 	"DolceDelizia.RecipeBook/internal/pantry"
 	"DolceDelizia.RecipeBook/internal/photo"
 	"DolceDelizia.RecipeBook/internal/recipe"
+	"DolceDelizia.RecipeBook/internal/shopping"
 	"DolceDelizia.RecipeBook/internal/trends"
 	"DolceDelizia.RecipeBook/internal/upcoming"
+	"DolceDelizia.RecipeBook/internal/updater"
 	"github.com/gin-gonic/gin"
 )
 
@@ -45,6 +54,8 @@ type Options struct {
 	ReleaseMode            bool
 	DisableTrendsAutoSync  bool
 	AllowPrivateTrendHosts bool
+	DisableFileLogging     bool
+	OnQuit                 func()
 }
 
 type Server struct {
@@ -52,16 +63,19 @@ type Server struct {
 	db         *sql.DB
 	trendsSvc  *trends.Service
 	bgCancel   context.CancelFunc
+	logCloser  io.Closer
 	baseURL    string
 	dataDir    string
 	dbPath     string
 	imagesDir  string
+	logsPath   string
 }
 
 func (s *Server) BaseURL() string   { return s.baseURL }
 func (s *Server) DataDir() string   { return s.dataDir }
 func (s *Server) DBPath() string    { return s.dbPath }
 func (s *Server) ImagesDir() string { return s.imagesDir }
+func (s *Server) LogsPath() string  { return s.logsPath }
 
 func Start(ctx context.Context, opts Options) (*Server, error) {
 	dataDir := opts.DataDir
@@ -76,6 +90,15 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 	imagesDir := filepath.Join(dataDir, "images")
 	if err := os.MkdirAll(imagesDir, 0o755); err != nil {
 		return nil, fmt.Errorf("creando carpeta de imágenes: %w", err)
+	}
+
+	var logCloser io.Closer
+	var logsPath string
+	if !opts.DisableFileLogging {
+		if c, lp, logErr := logging.Setup(dataDir, !opts.ReleaseMode); logErr == nil {
+			logCloser = c
+			logsPath = lp
+		}
 	}
 
 	dbPath := filepath.Join(dataDir, "dolcedelizia.db")
@@ -96,13 +119,38 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 	recipeSvc := recipe.NewService(recipeRepo, imagesDir)
 	recipeHandler := recipe.NewHandler(recipeSvc)
 
+	costingRepo := costing.NewRepository(db)
+	costingSvc := costing.NewService(costingRepo, recipeSvc, ingredientSvc)
+	costingHandler := costing.NewHandler(costingSvc)
+
+	backupSvc := backup.NewService(db, dataDir, imagesDir)
+	backupHandler := backup.NewHandler(backupSvc)
+
 	executionRepo := execution.NewRepository(db)
-	executionSvc := execution.NewService(executionRepo, recipeSvc)
+	executionSvc := execution.NewService(executionRepo, recipeSvc).WithCostCalculator(&costSnapshotAdapter{svc: costingSvc})
 	executionHandler := execution.NewHandler(executionSvc)
+
+	orderRepo := order.NewRepository(db)
+	orderSvc := order.NewService(orderRepo, imagesDir, executionSvc)
+	orderHandler := order.NewHandler(orderSvc)
 
 	pantryRepo := pantry.NewRepository(db)
 	pantrySvc := pantry.NewService(pantryRepo)
 	pantryHandler := pantry.NewHandler(pantrySvc)
+
+	shoppingSvc := shopping.NewService(orderSvc, recipeSvc, ingredientSvc, pantrySvc)
+	shoppingHandler := shopping.NewHandler(shoppingSvc)
+
+	financeRepo := finance.NewRepository(db)
+	financeSvc := finance.NewService(financeRepo, costingSvc)
+	financeHandler := finance.NewHandler(financeSvc)
+
+	clientRepo := client.NewRepository(db)
+	clientSvc := client.NewService(clientRepo)
+	clientHandler := client.NewHandler(clientSvc)
+
+	updaterSvc := updater.NewService(updater.Config{})
+	updaterHandler := updater.NewHandler(updaterSvc, opts.OnQuit)
 
 	noteRepo := note.NewRepository(db)
 	noteSvc := note.NewService(noteRepo)
@@ -138,6 +186,13 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 		Upcoming:   upcomingHandler,
 		Photo:      photoHandler,
 		Trends:     trendsHandler,
+		Costing:    costingHandler,
+		Backup:     backupHandler,
+		Order:      orderHandler,
+		Shopping:   shoppingHandler,
+		Finance:    financeHandler,
+		Client:     clientHandler,
+		Updater:    updaterHandler,
 	})
 
 	addr := opts.Addr
@@ -167,10 +222,12 @@ func Start(ctx context.Context, opts Options) (*Server, error) {
 		db:         db,
 		trendsSvc:  trendsSvc,
 		bgCancel:   bgCancel,
+		logCloser:  logCloser,
 		baseURL:    "http://" + ln.Addr().String(),
 		dataDir:    dataDir,
 		dbPath:     dbPath,
 		imagesDir:  imagesDir,
+		logsPath:   logsPath,
 	}
 
 	go func() {
@@ -201,5 +258,36 @@ func (s *Server) Shutdown(ctx context.Context) error {
 			firstErr = err
 		}
 	}
+	if s.logCloser != nil {
+		_ = s.logCloser.Close()
+	}
 	return firstErr
+}
+
+type costSnapshotAdapter struct {
+	svc *costing.Service
+}
+
+func (a *costSnapshotAdapter) CalculateSnapshot(ctx context.Context, recipeID int64, factor float64) (*execution.CostSnapshot, error) {
+	f := factor
+	res, err := a.svc.CalculateRecipe(ctx, recipeID, costing.CalculateInput{Factor: &f})
+	if err != nil {
+		return nil, err
+	}
+	snap := &execution.CostSnapshot{
+		Moneda:                 res.Moneda,
+		CostoBruto:             res.CostoBruto,
+		CostoOperativoTotal:    res.CostoOperativoTotal,
+		CostoEsperadoPorUnidad: res.CostoPorUnidad,
+		PrecioSugerido:         res.PrecioSugerido,
+		GananciaEsperadaCOP:    res.GananciaSugeridaCOP,
+		CostoIncompleto:        res.CostoIncompleto,
+		UsaEstimados:           res.UsaEstimados,
+	}
+	if res.PrecioFijadoEval != nil {
+		p := res.PrecioFijadoEval.PrecioFijado
+		snap.PrecioFijado = &p
+		snap.GananciaEsperadaCOP = res.PrecioFijadoEval.GananciaRealCOP
+	}
+	return snap, nil
 }

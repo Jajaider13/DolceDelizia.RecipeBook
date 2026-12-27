@@ -11,6 +11,7 @@ export * from "./molecules/Controls";
 export * from "./molecules/Modal";
 export * from "./molecules/DataTable";
 export * from "./molecules/RecipeCard";
+export * from "./molecules/PanConverterPanel";
 export * from "./organisms/SidebarNav";
 export * from "./organisms/BottomNav";
 export * from "./organisms/TopBar";

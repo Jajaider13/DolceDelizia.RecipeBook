@@ -1,0 +1,176 @@
+name: Release Desktop Installers
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión semántica (ej. 2.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Quality Gate (Go + Frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - name: Go Vet, Tests (-race) & govulncheck
+        run: |
+          go vet ./...
+          go test -race -count=1 ./...
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          govulncheck ./...
+
+      - name: Frontend Tests, Lint, Types, Audit, Build & Design System
+        run: |
+          cd desktop/frontend
+          npm ci
+          npm audit --audit-level=high
+          npm test
+          npm run lint
+          npx tsc --noEmit
+          npm run build
+          cd ../..
+          ./scripts/check-design-system.sh
+
+  build-windows:
+    name: Build Windows Installer (.exe)
+    needs: verify
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $raw = "${{ github.event.inputs.version || github.ref_name }}"
+          $clean = $raw.TrimStart("v")
+          echo "version=$clean" >> $env:GITHUB_OUTPUT
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - name: Install Wails CLI v2 & NSIS
+        shell: pwsh
+        run: |
+          go install github.com/wailsapp/wails/v2/cmd/wails@latest
+          choco install nsis -y
+          echo "C:\Program Files (x86)\NSIS" >> $env:GITHUB_PATH
+
+      - name: Build Windows NSIS Installer
+        shell: pwsh
+        working-directory: desktop
+        run: |
+          wails build -platform windows/amd64 -nsis -skipbindings -clean -ldflags "-X DolceDelizia.RecipeBook/internal/updater.CurrentVersion=${{ steps.ver.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path ../dist-release | Out-Null
+          Copy-Item build/bin/DolceDelizia-amd64-installer.exe "../dist-release/DolceDelizia-v${{ steps.ver.outputs.version }}-windows-amd64-installer.exe"
+
+      - name: Upload Windows Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist-release/*.exe
+
+  build-macos:
+    name: Build macOS Universal (.zip)
+    needs: verify
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: ver
+        run: |
+          RAW="${{ github.event.inputs.version || github.ref_name }}"
+          echo "version=${RAW#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+
+      - name: Install Wails CLI v2
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+
+      - name: Build macOS Universal App
+        working-directory: desktop
+        run: |
+          wails build -platform darwin/universal -clean -ldflags "-X DolceDelizia.RecipeBook/internal/updater.CurrentVersion=${{ steps.ver.outputs.version }}"
+          mkdir -p ../dist-release
+          ditto -c -k --sequesterRsrc --keepParent build/bin/DolceDelizia.app "../dist-release/DolceDelizia-v${{ steps.ver.outputs.version }}-macos-universal.zip"
+
+      - name: Upload macOS Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-app
+          path: dist-release/*.zip
+
+  publish:
+    name: Publish GitHub Release + SHA-256 Checksums
+    needs: [build-windows, build-macos]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: release-assets
+
+      - name: Download macOS Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-app
+          path: release-assets
+
+      - name: Generate SHA-256 Checksums
+        working-directory: release-assets
+        run: sha256sum * > checksums.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', github.event.inputs.version) }}
+          generate_release_notes: true
+          files: release-assets/*

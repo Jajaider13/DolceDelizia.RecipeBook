@@ -53,6 +53,37 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*Recipe, error
 		return nil, fmt.Errorf("%w: unidad_rendimiento debe ser 'g', 'ml', 'ud' o 'porciones'", ErrInvalidInput)
 	}
 
+	if input.TiempoActivoMin < 0 || input.TiempoHornoMin < 0 {
+		return nil, fmt.Errorf("%w: los tiempos no pueden ser negativos", ErrInvalidInput)
+	}
+	if err := validateOptionalNonNegative("costo_estimado_rapido", input.CostoEstimadoRapido); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalNonNegative("precio_venta_fijado", input.PrecioVentaFijado); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalPct("margen_ganancia_pct", input.MargenGananciaPct, 95); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalPct("crecimiento_pct", input.CrecimientoPct, 95); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalPct("comision_pct", input.ComisionPct, 95); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalPct("merma_cocina_pct", input.MermaCocinaPct, 100); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalPct("servicios_pct", input.ServiciosPct, 500); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalPositive("molde_diametro_cm", input.MoldeDiametroCm); err != nil {
+		return nil, err
+	}
+	if err := validateOptionalPositive("molde_alto_cm", input.MoldeAltoCm); err != nil {
+		return nil, err
+	}
+
 	if err := validateIngredients(input.Ingredientes); err != nil {
 		return nil, err
 	}
@@ -62,12 +93,15 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (*Recipe, error
 	if err := validateSteps(input.Pasos); err != nil {
 		return nil, err
 	}
+	if err := validateExtraCosts(input.CostosExtra); err != nil {
+		return nil, err
+	}
 
 	return s.repo.Create(ctx, input)
 }
 
 func (s *Service) List(ctx context.Context, params PaginateParams) ([]Recipe, error) {
-	if params.Limit <= 0 || params.Limit > 100 {
+	if params.Limit <= 0 || params.Limit > 200 {
 		params.Limit = 50
 	}
 	if params.Offset < 0 {
@@ -96,9 +130,22 @@ func (s *Service) Update(ctx context.Context, id int64, input UpdateInput) (*Rec
 		input.RendimientoBase == nil &&
 		input.UnidadRendimiento == nil &&
 		input.EsFavorita == nil &&
+		input.TiempoActivoMin == nil &&
+		input.TiempoHornoMin == nil &&
+		input.SobreescribirTiempoSubrecetas == nil &&
+		!input.CostoEstimadoRapido.Set &&
+		!input.PrecioVentaFijado.Set &&
+		!input.MargenGananciaPct.Set &&
+		!input.CrecimientoPct.Set &&
+		!input.ComisionPct.Set &&
+		!input.MermaCocinaPct.Set &&
+		!input.ServiciosPct.Set &&
+		!input.MoldeDiametroCm.Set &&
+		!input.MoldeAltoCm.Set &&
 		input.Ingredientes == nil &&
 		input.SubRecetas == nil &&
-		input.Pasos == nil {
+		input.Pasos == nil &&
+		input.CostosExtra == nil {
 		return nil, fmt.Errorf("%w: debes enviar al menos un campo para actualizar", ErrInvalidInput)
 	}
 
@@ -135,6 +182,58 @@ func (s *Service) Update(ctx context.Context, id int64, input UpdateInput) (*Rec
 		input.UnidadRendimiento = &clean
 	}
 
+	if input.TiempoActivoMin != nil && *input.TiempoActivoMin < 0 {
+		return nil, fmt.Errorf("%w: tiempo_activo_min no puede ser negativo", ErrInvalidInput)
+	}
+	if input.TiempoHornoMin != nil && *input.TiempoHornoMin < 0 {
+		return nil, fmt.Errorf("%w: tiempo_horno_min no puede ser negativo", ErrInvalidInput)
+	}
+	if input.CostoEstimadoRapido.Set {
+		if err := validateOptionalNonNegative("costo_estimado_rapido", input.CostoEstimadoRapido.Value); err != nil {
+			return nil, err
+		}
+	}
+	if input.PrecioVentaFijado.Set {
+		if err := validateOptionalNonNegative("precio_venta_fijado", input.PrecioVentaFijado.Value); err != nil {
+			return nil, err
+		}
+	}
+	if input.MargenGananciaPct.Set {
+		if err := validateOptionalPct("margen_ganancia_pct", input.MargenGananciaPct.Value, 95); err != nil {
+			return nil, err
+		}
+	}
+	if input.CrecimientoPct.Set {
+		if err := validateOptionalPct("crecimiento_pct", input.CrecimientoPct.Value, 95); err != nil {
+			return nil, err
+		}
+	}
+	if input.ComisionPct.Set {
+		if err := validateOptionalPct("comision_pct", input.ComisionPct.Value, 95); err != nil {
+			return nil, err
+		}
+	}
+	if input.MermaCocinaPct.Set {
+		if err := validateOptionalPct("merma_cocina_pct", input.MermaCocinaPct.Value, 100); err != nil {
+			return nil, err
+		}
+	}
+	if input.ServiciosPct.Set {
+		if err := validateOptionalPct("servicios_pct", input.ServiciosPct.Value, 500); err != nil {
+			return nil, err
+		}
+	}
+	if input.MoldeDiametroCm.Set {
+		if err := validateOptionalPositive("molde_diametro_cm", input.MoldeDiametroCm.Value); err != nil {
+			return nil, err
+		}
+	}
+	if input.MoldeAltoCm.Set {
+		if err := validateOptionalPositive("molde_alto_cm", input.MoldeAltoCm.Value); err != nil {
+			return nil, err
+		}
+	}
+
 	if input.Ingredientes != nil {
 		if err := validateIngredients(*input.Ingredientes); err != nil {
 			return nil, err
@@ -149,6 +248,12 @@ func (s *Service) Update(ctx context.Context, id int64, input UpdateInput) (*Rec
 
 	if input.Pasos != nil {
 		if err := validateSteps(*input.Pasos); err != nil {
+			return nil, err
+		}
+	}
+
+	if input.CostosExtra != nil {
+		if err := validateExtraCosts(*input.CostosExtra); err != nil {
 			return nil, err
 		}
 	}
@@ -269,6 +374,36 @@ func isValidYieldUnit(u string) bool {
 	}
 }
 
+func isValidExtraCategory(c string) bool {
+	switch c {
+	case "empaque", "decoracion", "domicilio", "otro":
+		return true
+	default:
+		return false
+	}
+}
+
+func validateOptionalNonNegative(name string, v *float64) error {
+	if v != nil && *v < 0 {
+		return fmt.Errorf("%w: %s no puede ser negativo", ErrInvalidInput, name)
+	}
+	return nil
+}
+
+func validateOptionalPositive(name string, v *float64) error {
+	if v != nil && *v <= 0 {
+		return fmt.Errorf("%w: %s debe ser mayor a 0", ErrInvalidInput, name)
+	}
+	return nil
+}
+
+func validateOptionalPct(name string, v *float64, maxExclusive float64) error {
+	if v != nil && (*v < 0 || *v >= maxExclusive) {
+		return fmt.Errorf("%w: %s debe estar entre 0 y %.0f", ErrInvalidInput, name, maxExclusive-1)
+	}
+	return nil
+}
+
 func validateIngredients(items []RecipeIngredient) error {
 	seen := make(map[int64]struct{}, len(items))
 	for i := range items {
@@ -320,6 +455,27 @@ func validateSteps(steps []RecipeStep) error {
 			return fmt.Errorf("%w: orden de paso %d está duplicado", ErrInvalidInput, steps[i].Orden)
 		}
 		seen[steps[i].Orden] = struct{}{}
+	}
+	return nil
+}
+
+func validateExtraCosts(items []RecipeExtraCost) error {
+	for i := range items {
+		items[i].Nombre = strings.TrimSpace(items[i].Nombre)
+		if items[i].Nombre == "" {
+			return fmt.Errorf("%w: el nombre del costo extra #%d es obligatorio", ErrInvalidInput, i+1)
+		}
+		items[i].Categoria = strings.ToLower(strings.TrimSpace(items[i].Categoria))
+		if items[i].Categoria == "" {
+			items[i].Categoria = "otro"
+		}
+		if !isValidExtraCategory(items[i].Categoria) {
+			return fmt.Errorf("%w: categoría de costo extra '%s' inválida", ErrInvalidInput, items[i].Categoria)
+		}
+		if items[i].Monto < 0 {
+			return fmt.Errorf("%w: el monto del costo extra '%s' no puede ser negativo", ErrInvalidInput, items[i].Nombre)
+		}
+		items[i].Notas = strings.TrimSpace(items[i].Notas)
 	}
 	return nil
 }

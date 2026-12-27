@@ -1,5 +1,11 @@
 import { apiRequest } from "../../api/client";
-import { Recipe, SaveRecipeInput, ScaledRecipe, ScaleInput } from "./types";
+import type {
+  PatchRecipeInput,
+  Recipe,
+  SaveRecipeInput,
+  ScaledRecipe,
+  ScaleInput,
+} from "./types";
 
 export const recipesApi = {
   list: async (clasificacion = "", favorita?: boolean): Promise<Recipe[]> => {
@@ -21,6 +27,12 @@ export const recipesApi = {
     }),
 
   update: (id: number, input: SaveRecipeInput): Promise<Recipe> =>
+    apiRequest<Recipe>(`/recipes/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(input),
+    }),
+
+  patch: (id: number, input: PatchRecipeInput): Promise<Recipe> =>
     apiRequest<Recipe>(`/recipes/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
